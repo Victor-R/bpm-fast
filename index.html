@@ -62,7 +62,8 @@ nav.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px 0 va
 #bpm{font:800 clamp(80px,26vw,140px)/.95 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #bpmLbl{color:var(--dim);font-size:14px;margin-top:2px}
 #bpmLbl.changed{color:var(--acc)}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px}
+.steps button{padding:0 4px;font-variant-numeric:tabular-nums}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);margin-top:12px;min-height:32px}
 .transport{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;align-items:center}
 .transport button{min-height:72px;font-weight:600}
@@ -145,8 +146,8 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     </div>
     <input type="range" id="slider" min="30" max="300" value="120" aria-label="BPM">
     <div class="steps">
-      <button data-step="-5">−5</button><button data-step="-1">−1</button>
-      <button data-step="1">+1</button><button data-step="5">+5</button>
+      <button data-mul="0.5" aria-label="Metade do BPM">1/2</button><button data-step="-10">−10</button><button data-step="-1">−1</button>
+      <button data-step="1">+1</button><button data-step="10">+10</button><button data-mul="2" aria-label="Dobro do BPM">2x</button>
     </div>
   </div>
   <div class="transport">
@@ -370,6 +371,7 @@ function setBpm(v) {
 $('minus').onclick = () => setBpm(bpm - 1);
 $('plus').onclick = () => setBpm(bpm + 1);
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setBpm(bpm + +b.dataset.step));
+document.querySelectorAll('[data-mul]').forEach(b => b.onclick = () => setBpm(bpm * +b.dataset.mul));
 $('slider').oninput = e => setBpm(+e.target.value);
 $('meter').onchange = e => { S.meter = e.target.value; S.acc = defAcc(beatsOf(S.meter)); beatN = 0; save(); renderBar(); };
 $('bar').onclick = e => {
