@@ -33,14 +33,14 @@ Os dados ficam no `localStorage` do aparelho (funciona sem internet). Use Ajuste
 
 ## Sincronização na nuvem (Supabase)
 
-Com `SUPABASE_URL` e `SUPABASE_ANON_KEY` configurados, aparece em Ajustes a seção "Sincronizar na nuvem". Depois de entrar (Google ou código por e-mail), as playlists sobem e passam a sincronizar entre aparelhos. O app continua funcionando offline; as mudanças sobem quando a conexão volta. Em conflito, vence a edição mais recente de cada playlist. Metrônomo, compasso e aba aberta continuam por aparelho.
+Com `SUPABASE_URL` e `SUPABASE_ANON_KEY` configurados, aparece em Ajustes a seção "Sincronizar na nuvem". Depois de entrar (Google ou e-mail e senha), as playlists sobem e passam a sincronizar entre aparelhos. O app continua funcionando offline; as mudanças sobem quando a conexão volta. Em conflito, vence a edição mais recente de cada playlist. Metrônomo, compasso e aba aberta continuam por aparelho.
 
 Configuração (uma vez, na conta do Supabase, plano gratuito):
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
 2. **SQL Editor** → cole `supabase/schema.sql` → Run. Cria a tabela `playlists` com Row Level Security (cada pessoa só acessa as próprias).
 3. **Authentication → URL Configuration:** Site URL `https://victor-r.github.io/bpm-fast/` e, em Redirect URLs, `https://victor-r.github.io/bpm-fast/**`.
-4. **Authentication → Emails → Magic Link:** inclua `{{ .Token }}` no corpo do e-mail (ex.: `<p>Seu código: <b>{{ .Token }}</b></p>`). No iPhone, o app instalado na Tela de Início não recebe o link do e-mail, por isso o login usa o código.
+4. Login por e-mail e senha já vem ativado e não precisa editar e-mails. Ao criar a conta, o Supabase manda um link de confirmação (pode abrir no Safari; depois é só voltar ao app e tocar em Entrar). No plano gratuito sem SMTP próprio, o Supabase só envia e-mails para membros da equipe do projeto e poucos por hora. Para outros músicos usarem, configure um SMTP (Authentication → Emails → SMTP Settings) ou desligue "Confirm email" em Authentication → Sign In / Providers → Email.
 5. (Opcional) **Login com Google:** no Google Cloud, crie um OAuth Client do tipo "Web application" com redirect `https://<seu-projeto>.supabase.co/auth/v1/callback`, e cole Client ID e Secret em **Authentication → Sign In / Providers → Google**.
 6. **Project Settings → API Keys:** copie a URL do projeto e a chave pública para os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` do GitHub e rode de novo o workflow "Publicar no GitHub Pages".
 

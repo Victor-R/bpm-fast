@@ -76,7 +76,7 @@
     const store = o.storage || root.localStorage;
     let meta; try { meta = JSON.parse(store.getItem(META_KEY)) || emptyMeta(); } catch { meta = emptyMeta(); }
     const saveMeta = () => { try { store.setItem(META_KEY, JSON.stringify(meta)); } catch {} };
-    const st = { ready: false, user: null, busy: false, last: meta.last || null, error: '', offline: false };
+    const st = { ready: false, user: null, busy: false, last: meta.last || null, error: '', notice: '', offline: false };
     const emit = () => o.onChange && o.onChange({ ...st });
     let sb = null, timer = null, running = false, again = false, channel = null;
 
@@ -89,7 +89,13 @@
       if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) { st.offline = true; return 'Sem internet. As mudanças ficam no aparelho e sobem quando a conexão voltar.'; }
       if (/relation .*playlists.* does not exist|Could not find the table/i.test(m)) return 'A tabela "playlists" não existe no Supabase. Rode o arquivo supabase/schema.sql no SQL Editor.';
       if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Este tipo de login não está ativado no Supabase (Authentication → Sign In / Providers).';
-      if (/expired|invalid.*(otp|token)|Token has expired/i.test(m)) return 'Código inválido ou expirado. Peça um novo.';
+      if (/Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+      if (/Email not confirmed/i.test(m)) return 'Falta confirmar o e-mail: toque no link que enviamos e depois tente entrar de novo.';
+      if (/already registered|already exists/i.test(m)) return 'Esse e-mail já tem conta. Use Entrar.';
+      if (/Password should be|weak password/i.test(m)) return 'Senha fraca: use pelo menos 6 caracteres.';
+      if (/Signups not allowed|signup.*disabled/i.test(m)) return 'Criação de contas desativada no Supabase.';
+      if (/Email address .* (is )?invalid|not authorized/i.test(m)) return 'O Supabase não aceitou este e-mail. No plano gratuito sem SMTP próprio, só e-mails da equipe do projeto recebem mensagens.';
+      if (/expired|invalid.*(otp|token)|Token has expired/i.test(m)) return 'O link expirou ou já foi usado. Tente entrar com e-mail e senha.';
       if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
       return m || 'Falha na sincronização.';
     }
@@ -160,9 +166,14 @@
       const qs = new URLSearchParams(location.search);
       if (qs.has('sb')) {
         history.replaceState(null, '', location.pathname);
-        const code = qs.get('code'), err = qs.get('error_description');
+        const code = qs.get('code'), err = qs.get('error_description'), confirm = qs.get('sb') === 'confirm';
         if (err) st.error = friendly(err);
-        else if (code) { const { error } = await c.auth.exchangeCodeForSession(code); if (error) st.error = friendly(error); }
+        else if (code) {
+          const { error } = await c.auth.exchangeCodeForSession(code);
+          // Link de confirmação aberto em outro navegador (ex.: Safari em vez do app instalado): o e-mail já foi confirmado.
+          if (confirm) st.notice = error ? 'E-mail confirmado! Agora entre com seu e-mail e senha (no app instalado, se for o caso).' : 'E-mail confirmado!';
+          else if (error) st.error = friendly(error);
+        }
       }
       c.auth.onAuthStateChange((ev, session) => setTimeout(() => setUser(session?.user), 0));
       const { data } = await c.auth.getSession();
@@ -174,13 +185,16 @@
     return {
       init, touched, schedule,
       state: () => ({ ...st }),
-      async sendCode(email) {
-        const { error } = await client().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: o.redirect + '?sb=1' } });
+      async signIn(email, password) {
+        const { error } = await client().auth.signInWithPassword({ email, password });
         if (error) throw new Error(friendly(error));
       },
-      async verifyCode(email, token) {
-        const { error } = await client().auth.verifyOtp({ email, token, type: 'email' });
+      // Devolve true se já entrou; false se o Supabase pediu confirmação por e-mail.
+      async signUp(email, password) {
+        const { data, error } = await client().auth.signUp({ email, password, options: { emailRedirectTo: o.redirect + '?sb=confirm' } });
         if (error) throw new Error(friendly(error));
+        if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error('Esse e-mail já tem conta. Use Entrar.');
+        return !!data.session;
       },
       async google() {
         const { error } = await client().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: o.redirect + '?sb=1' } });

@@ -263,12 +263,11 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <div id="acOut">
       <p class="muted">Entre para ter as mesmas playlists no celular e no computador. Tudo continua funcionando sem internet.</p>
       <button class="ghost" id="acGoogle">Entrar com Google</button>
-      <label for="acEmail">Ou entre com e-mail (enviamos um código)</label>
-      <div class="row"><input id="acEmail" class="grow" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com"><button class="ghost" id="acSend">Enviar código</button></div>
-      <div id="acCodeRow" hidden>
-        <label for="acCode">Código recebido no e-mail</label>
-        <div class="row"><input id="acCode" class="grow" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button class="primary" id="acVerify">Entrar</button></div>
-      </div>
+      <label for="acEmail">Ou entre com e-mail e senha</label>
+      <input id="acEmail" type="email" inputmode="email" autocomplete="username" placeholder="voce@exemplo.com">
+      <label for="acPass">Senha</label>
+      <input id="acPass" type="password" autocomplete="current-password" minlength="6">
+      <div class="row" style="margin-top:8px"><button class="primary" id="acLogin">Entrar</button><button class="ghost" id="acSignup">Criar conta</button></div>
     </div>
     <div id="acIn" hidden>
       <p id="acWho"></p>
@@ -894,7 +893,7 @@ function renderAcct(st = sync?.state()) {
   if (st.user) {
     $('acWho').textContent = `Conectado como ${st.user.email || 'usuário'}.`;
     status('acStatus', st.error || (st.busy ? 'Sincronizando…' : st.last ? `Sincronizado em ${fmtTime(st.last)}.` : ''), !!st.error && !st.offline);
-  } else if (st.error) status('acStatus', st.error, true);
+  } else if (st.error || st.notice) status('acStatus', st.error || st.notice, !!st.error);
 }
 // Aplica playlists vindas da nuvem sem atrapalhar quem está tocando
 function applyRemote(pls) {
@@ -908,6 +907,7 @@ function applyRemote(pls) {
   if (S.tab === 'metro') { renderMetro(); if (song && now && song.id === now.id && song.bpm === now.bpm) setBpm(keepBpm); }
   else renderLists();
 }
+let noticeShown = false;
 function startSync() {
   if (!ENV.SUPABASE_URL || !ENV.SUPABASE_ANON_KEY) return;
   const sc = document.createElement('script');
@@ -917,7 +917,7 @@ function startSync() {
       url: ENV.SUPABASE_URL, key: ENV.SUPABASE_ANON_KEY, redirect: redirectUri(),
       getPlaylists: () => S.playlists, apply: applyRemote,
       canApply: () => !drag && !document.querySelector('dialog[open]:not(#dlgCfg)'),
-      onChange: st => renderAcct(st)
+      onChange: st => { renderAcct(st); if (st.notice && !noticeShown) { noticeShown = true; if (!$('dlgCfg').open) $('cfgBtn').click(); } }
     });
     renderAcct();
     sync.init().catch(() => {});
@@ -931,18 +931,16 @@ async function acTry(btn, fn) {
   btn.disabled = false;
 }
 $('acGoogle').onclick = () => acTry($('acGoogle'), () => sync.google());
-$('acSend').onclick = () => acTry($('acSend'), async () => {
-  const em = $('acEmail').value.trim();
+function acCreds() {
+  const em = $('acEmail').value.trim(), pw = $('acPass').value;
   if (!/^\S+@\S+\.\S+$/.test(em)) throw new Error('Digite um e-mail válido.');
-  await sync.sendCode(em);
-  $('acCodeRow').hidden = false; $('acCode').focus();
-  status('acStatus', 'Código enviado. Confira o e-mail (e o spam).');
-});
-$('acVerify').onclick = () => acTry($('acVerify'), async () => {
-  const code = $('acCode').value.replace(/\D/g, '');
-  if (code.length < 6) throw new Error('Digite o código do e-mail.');
-  await sync.verifyCode($('acEmail').value.trim(), code);
-  $('acCode').value = ''; $('acCodeRow').hidden = true;
+  if (pw.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.');
+  return [em, pw];
+}
+$('acLogin').onclick = () => acTry($('acLogin'), async () => { await sync.signIn(...acCreds()); $('acPass').value = ''; });
+$('acSignup').onclick = () => acTry($('acSignup'), async () => {
+  const done = await sync.signUp(...acCreds()); $('acPass').value = '';
+  if (!done) status('acStatus', 'Conta criada. Enviamos um link de confirmação para o seu e-mail (confira o spam). Toque nele, depois volte aqui e toque em Entrar.');
 });
 $('acNow').onclick = () => sync.schedule(0);
 $('acOutBtn').onclick = () => ask('Sair da conta?', 'As playlists continuam neste aparelho, mas param de sincronizar até você entrar de novo.', () => sync.signOut(), 'Sair');
