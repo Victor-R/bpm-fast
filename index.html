@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BPM Fast</title>
+<meta name="claude:search" content="Metrônomo para palcos e ensaios com playlists de músicas, cada uma com seu BPM salvo. O músico toca o click, ajusta o andamento, pula para a próxima música e organiza setlists importadas de links do Spotify e do YouTube. Visual escuro de palco, com o número do BPM grande no centro.">
+<meta name="theme-color" content="#0b1a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1a1f;--panel:#12303a;--line:#1f4652;--ink:#eef5f3;--dim:#9fb9bd;--acc:#ff5b4a;--ok:#5fe0b5;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;background:var(--panel);min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{background:#0e252c;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;font-size:16px;width:100%}
+textarea{min-height:120px;resize:vertical}
+a{color:var(--ok)}
+header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) 16px 10px;border-bottom:1px solid var(--line)}
+header h1{font:800 22px/1 Archivo,sans-serif;margin:0;flex:1}
+header h1 b{color:var(--acc)}
+main{max-width:760px;margin:0 auto;padding:16px 16px calc(96px + var(--safe-b))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;background:#08151a;border-top:1px solid var(--line);padding-bottom:var(--safe-b);z-index:5}
+nav.tabs button{background:none;border-radius:0;min-height:60px;font-weight:600;color:var(--dim)}
+nav.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
+[hidden]{display:none!important}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:var(--dim);font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;text-decoration:none;color:var(--ink);min-height:36px}
+.chip.sp{border-color:#1db954}.chip.yt{border-color:#ff3d3d}
+.primary{background:var(--acc);color:#1a0705;font-weight:600}
+.ghost{background:none;border:1px solid var(--line)}
+.danger{background:none;border:1px solid #ff5b4a;color:#ffb3aa}
+
+/* Metrônomo */
+#song{text-align:center;margin:8px 0 4px}
+#song h2{font:800 clamp(24px,6vw,36px)/1.1 Archivo,sans-serif;margin:0}
+#song p{margin:4px 0 0;color:var(--dim)}
+#songLinks{justify-content:center;margin-top:8px}
+.stage{background:var(--panel);border-radius:24px;padding:20px 16px;margin:16px 0;text-align:center;position:relative;overflow:hidden}
+.stage.flash{background:#1a4552}
+.stage.flash.acc{background:#5a2420}
+#dots{display:flex;justify-content:center;gap:10px;margin-bottom:8px}
+#dots i{width:16px;height:16px;border-radius:50%;background:#0b1a1f;border:2px solid var(--line)}
+#dots i.on{background:var(--ok);border-color:var(--ok)}
+#dots i.on.acc{background:var(--acc);border-color:var(--acc)}
+.bpmrow{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:8px}
+.bpmrow button{font:800 30px/1 Archivo,sans-serif;height:64px;border-radius:50%;background:#0e252c}
+#bpm{font:800 clamp(80px,26vw,140px)/.95 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#bpmLbl{color:var(--dim);font-size:14px;margin-top:2px}
+#bpmLbl.changed{color:var(--acc)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);margin-top:12px;min-height:32px}
+.transport{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;align-items:center}
+.transport button{min-height:72px;font-weight:600}
+#play{background:var(--acc);color:#1a0705;font:800 22px/1 Archivo,sans-serif;border-radius:20px}
+#play.on{background:var(--ink);color:var(--bg)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#tap{min-height:56px}
+#saveRow{margin-top:10px}
+#saveRow button{flex:1}
+.setlist{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid var(--line)}
+.setlist li{border-bottom:1px solid var(--line)}
+.setlist button{display:flex;width:100%;text-align:left;background:none;border-radius:0;gap:12px;align-items:center;padding:10px 4px}
+.setlist .n{color:var(--dim);width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.setlist .b{margin-left:auto;font:800 18px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.setlist .cur{background:#12303a}
+.setlist .cur .b{color:var(--acc)}
+.empty{text-align:center;padding:40px 10px;color:var(--dim)}
+
+/* Playlists */
+.cards{display:grid;gap:10px;margin-top:12px}
+.card{background:var(--panel);border-radius:16px;padding:14px;display:flex;gap:10px;align-items:center}
+.card h3{margin:0;font:800 19px/1.2 Archivo,sans-serif}
+.card .grow{cursor:pointer}
+.songs{list-style:none;padding:0;margin:12px 0 0}
+.songs li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.songs .t{font-weight:600}
+.songs .bp{font:800 20px Archivo,sans-serif;min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.songs .bp.none{color:var(--acc);font-size:14px}
+.ico{min-width:44px;padding:0 10px;background:none;border:1px solid var(--line)}
+h2.sec{font:800 26px/1.1 Archivo,sans-serif;margin:8px 0}
+.hit{background:#12303a;border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer}
+footer.credit{margin-top:28px;font-size:13px;color:var(--dim);text-align:center}
+
+dialog{background:#0f2329;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(560px,94vw);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 12px;font:800 22px Archivo,sans-serif}
+dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.results{display:grid;gap:6px;margin-top:8px}
+.results button{text-align:left;padding:8px 12px;background:#12303a}
+.status{font-size:14px;color:var(--ok);min-height:1.5em;margin-top:8px;white-space:pre-line}
+.status.err{color:#ffb3aa}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>BPM <b>Fast</b></h1>
+  <button class="ghost" id="cfgBtn" aria-label="Configurações">Ajustes</button>
+</header>
+
+<main>
+<!-- ABA METRÔNOMO -->
+<section id="tab-metro">
+  <div class="row">
+    <select id="plSel" class="grow" aria-label="Playlist em uso"></select>
+    <span class="muted" id="pos"></span>
+  </div>
+  <div id="song">
+    <h2 id="sTitle">Sem música</h2>
+    <p id="sArtist"></p>
+    <div class="row" id="songLinks"></div>
+  </div>
+  <div class="stage" id="stage">
+    <div id="dots"></div>
+    <div class="bpmrow">
+      <button id="minus" aria-label="Diminuir 1 BPM">−</button>
+      <div><div id="bpm">120</div><div id="bpmLbl">BPM</div></div>
+      <button id="plus" aria-label="Aumentar 1 BPM">+</button>
+    </div>
+    <input type="range" id="slider" min="30" max="300" value="120" aria-label="BPM">
+    <div class="steps">
+      <button data-step="-5">−5</button><button data-step="-1">−1</button>
+      <button data-step="1">+1</button><button data-step="5">+5</button>
+    </div>
+  </div>
+  <div class="transport">
+    <button id="prev">◀ Anterior</button>
+    <button id="play">Play</button>
+    <button id="next">Próxima ▶</button>
+  </div>
+  <div class="tools">
+    <button id="tap">Tap tempo</button>
+    <select id="beats" aria-label="Tempos por compasso">
+      <option value="1">Sem acento</option><option value="2">2 por compasso</option><option value="3">3 por compasso</option>
+      <option value="4" selected>4 por compasso</option><option value="5">5 por compasso</option><option value="6">6 por compasso</option><option value="7">7 por compasso</option>
+    </select>
+  </div>
+  <div class="row" id="saveRow" hidden>
+    <button class="ghost" id="revert">Voltar ao salvo</button>
+    <button class="primary" id="saveBpm">Salvar novo BPM</button>
+  </div>
+  <ul class="setlist" id="setlist"></ul>
+</section>
+
+<!-- ABA PLAYLISTS -->
+<section id="tab-lists" hidden>
+  <div id="plHome">
+    <div class="row">
+      <input id="gSearch" class="grow" type="search" placeholder="Pesquisar playlists e músicas" aria-label="Pesquisar playlists e músicas">
+      <button class="primary" id="newPl">+ Nova</button>
+    </div>
+    <div id="gHits"></div>
+    <div class="cards" id="plCards"></div>
+  </div>
+  <div id="plOne" hidden>
+    <div class="row">
+      <button class="ghost" id="back">← Playlists</button>
+      <span class="grow"></span>
+      <button class="ghost" id="renPl">Renomear</button>
+      <button class="danger" id="delPl">Excluir</button>
+    </div>
+    <h2 class="sec" id="plName"></h2>
+    <p class="muted" id="plInfo"></p>
+    <div class="row">
+      <button class="primary" id="addSong">+ Música</button>
+      <button class="ghost" id="impBtn">Importar links</button>
+      <button class="ghost" id="fillBpm">Buscar BPMs faltando</button>
+      <button class="ghost" id="playPl">Tocar ▶</button>
+    </div>
+    <div class="status" id="fillStatus"></div>
+    <input id="pSearch" type="search" placeholder="Pesquisar nesta playlist" aria-label="Pesquisar nesta playlist" style="margin-top:10px">
+    <ul class="songs" id="songs"></ul>
+  </div>
+  <footer class="credit">BPM fornecido por <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM.com</a>, Deezer e ReccoBeats. Spotify e YouTube fornecem só a lista de músicas.</footer>
+</section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tb-metro" aria-selected="true">Metrônomo</button>
+  <button role="tab" id="tb-lists" aria-selected="false">Playlists</button>
+</nav>
+
+<!-- Diálogos -->
+<dialog id="dlgName"><form method="dialog" id="fName">
+  <h3 id="nameTitle">Nova playlist</h3>
+  <label for="nameIn">Nome</label><input id="nameIn" required maxlength="80">
+  <div class="actions"><button value="cancel" formnovalidate class="ghost">Cancelar</button><button class="primary" value="ok">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgImp">
+  <h3>Importar músicas</h3>
+  <label for="impUrl">Link de playlist do Spotify ou do YouTube</label>
+  <input id="impUrl" placeholder="https://open.spotify.com/playlist/... ou youtube.com/playlist?list=...">
+  <label for="impText">Ou cole links de músicas, um por linha</label>
+  <textarea id="impText" placeholder="https://open.spotify.com/track/...&#10;https://youtu.be/...&#10;Artista - Música"></textarea>
+  <p class="muted">Dica: no Spotify para computador, selecione as faixas da playlist (Ctrl+A) e copie (Ctrl+C). Cada faixa vira um link.</p>
+  <label><input type="checkbox" id="impBpm" checked style="width:auto;min-height:0"> Buscar BPM depois de importar</label>
+  <div class="status" id="impStatus"></div>
+  <div class="actions"><button class="ghost" id="impCancel">Fechar</button><button class="primary" id="impGo">Importar</button></div>
+</dialog>
+
+<dialog id="dlgSong">
+  <h3 id="songDlgTitle">Música</h3>
+  <label for="sq">Pesquisar música (catálogo Deezer)</label>
+  <div class="row"><input id="sq" class="grow" type="search" placeholder="Nome da música ou artista"><button class="ghost" id="sqGo">Buscar</button></div>
+  <div class="results" id="sqRes"></div>
+  <div class="grid2">
+    <div><label for="fTitle">Título</label><input id="fTitle"></div>
+    <div><label for="fArtist">Artista</label><input id="fArtist"></div>
+  </div>
+  <label for="fSp">Link do Spotify</label><input id="fSp" inputmode="url">
+  <label for="fYt">Link do YouTube</label><input id="fYt" inputmode="url">
+  <label for="fBpm">BPM</label>
+  <div class="row"><input id="fBpm" class="grow" type="number" min="30" max="300" inputmode="numeric"><button class="ghost" id="fFind">Buscar BPM</button><button class="ghost" id="fTap">Tap</button></div>
+  <div class="status" id="songStatus"></div>
+  <div class="actions"><button class="danger" id="fDel">Excluir</button><span class="grow"></span><button class="ghost" id="fCancel">Cancelar</button><button class="primary" id="fSave">Salvar</button></div>
+</dialog>
+
+<dialog id="dlgAsk">
+  <h3 id="askTitle">Confirmar</h3>
+  <p id="askText"></p>
+  <div class="actions"><button class="ghost" id="askNo">Cancelar</button><button class="danger" id="askYes">Excluir</button></div>
+</dialog>
+
+<dialog id="dlgCfg">
+  <h3>Ajustes</h3>
+  <p class="muted">As chaves ficam só neste aparelho. Sem elas, o app funciona com links colados, busca no Deezer e BPM manual ou por tap.</p>
+  <label for="kGsb">Chave da API GetSongBPM</label><input id="kGsb" autocomplete="off">
+  <label for="kYt">Chave da YouTube Data API</label><input id="kYt" autocomplete="off">
+  <label for="kSp">Client ID do app no Spotify</label><input id="kSp" autocomplete="off">
+  <p class="muted" id="spRedirect"></p>
+  <div class="row"><button class="ghost" id="spOut">Desconectar Spotify</button></div>
+  <label for="backup">Backup (copie para guardar, ou cole um backup e restaure)</label>
+  <textarea id="backup"></textarea>
+  <div class="row"><button class="ghost" id="bkCopy">Copiar backup</button><button class="ghost" id="bkLoad">Restaurar backup</button></div>
+  <div class="status" id="cfgStatus"></div>
+  <div class="actions"><button class="primary" id="cfgSave">Salvar</button></div>
+</dialog>
+
+<script>
+{
+/* ---------- Estado ---------- */
+const KEY = 'bpmfast.v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const clamp = v => Math.max(30, Math.min(300, Math.round(v)));
+
+function seed() {
+  return {
+    playlists: [{ id: uid(), name: 'Ensaio (exemplo)', songs: [
+      { id: uid(), title: 'Billie Jean', artist: 'Michael Jackson', bpm: 117, bpmSource: 'exemplo', spotify: '', youtube: '' },
+      { id: uid(), title: 'Another One Bites the Dust', artist: 'Queen', bpm: 110, bpmSource: 'exemplo', spotify: '', youtube: '' },
+      { id: uid(), title: 'Seven Nation Army', artist: 'The White Stripes', bpm: 124, bpmSource: 'exemplo', spotify: '', youtube: '' },
+      { id: uid(), title: 'Smells Like Teen Spirit', artist: 'Nirvana', bpm: 117, bpmSource: 'exemplo', spotify: '', youtube: '' }
+    ]}],
+    cur: { pl: null, idx: 0 }, beats: 4, tab: 'metro', cfg: { gsb: '', yt: '', sp: '' }, sp: null
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { S = seed(); }
+S.cfg ||= { gsb: '', yt: '', sp: '' };
+if (!S.cur.pl && S.playlists[0]) S.cur.pl = S.playlists[0].id;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+const plById = id => S.playlists.find(p => p.id === id);
+const curPl = () => plById(S.cur.pl) || S.playlists[0];
+const curSong = () => curPl()?.songs[S.cur.idx];
+
+/* ---------- Abas ---------- */
+function showTab(t) {
+  S.tab = t; save();
+  $('tab-metro').hidden = t !== 'metro';
+  $('tab-lists').hidden = t !== 'lists';
+  $('tb-metro').setAttribute('aria-selected', t === 'metro');
+  $('tb-lists').setAttribute('aria-selected', t === 'lists');
+  if (t === 'metro') renderMetro(); else renderLists();
+}
+$('tb-metro').onclick = () => showTab('metro');
+$('tb-lists').onclick = () => showTab('lists');
+
+/* ---------- Metrônomo (Web Audio, agendamento antecipado) ---------- */
+let bpm = 120, ac = null, playing = false, nextT = 0, beatN = 0, timer = null, queue = [], wake = null;
+function click(t, accent) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = accent ? 1600 : 1000;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(accent ? 1 : 0.6, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + 0.06);
+}
+function scheduler() {
+  while (nextT < ac.currentTime + 0.12) {
+    const beats = S.beats, b = beatN % beats;
+    click(nextT, beats > 1 && b === 0);
+    queue.push({ t: nextT, b });
+    nextT += 60 / bpm; beatN++;
+  }
+}
+function draw() {
+  if (!playing) return;
+  while (queue.length && queue[0].t <= ac.currentTime) {
+    const q = queue.shift();
+    const dots = $('dots').children;
+    [...dots].forEach((d, i) => { d.classList.toggle('on', i === q.b); d.classList.toggle('acc', i === 0 && S.beats > 1); });
+    const st = $('stage');
+    st.classList.add('flash'); st.classList.toggle('acc', q.b === 0 && S.beats > 1);
+    setTimeout(() => st.classList.remove('flash', 'acc'), 90);
+  }
+  requestAnimationFrame(draw);
+}
+async function start() {
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    await ac.resume();
+  } catch { return; }
+  playing = true; beatN = 0; queue = []; nextT = ac.currentTime + 0.06;
+  scheduler(); timer = setInterval(scheduler, 25); requestAnimationFrame(draw);
+  $('play').textContent = 'Stop'; $('play').classList.add('on');
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+}
+function stop() {
+  playing = false; clearInterval(timer);
+  $('play').textContent = 'Play'; $('play').classList.remove('on');
+  [...$('dots').children].forEach(d => d.classList.remove('on'));
+  try { wake?.release(); } catch {} wake = null;
+}
+$('play').onclick = () => playing ? stop() : start();
+
+function setBpm(v) {
+  bpm = clamp(v);
+  $('bpm').textContent = bpm; $('slider').value = bpm;
+  const s = curSong(), changed = s && s.bpm && s.bpm !== bpm, unsaved = s && !s.bpm;
+  $('bpmLbl').textContent = changed ? `BPM · salvo: ${s.bpm}` : unsaved ? 'BPM · ainda não salvo' : 'BPM';
+  $('bpmLbl').classList.toggle('changed', !!(changed || unsaved));
+  $('saveRow').hidden = !(changed || unsaved);
+  $('revert').hidden = !changed;
+}
+$('minus').onclick = () => setBpm(bpm - 1);
+$('plus').onclick = () => setBpm(bpm + 1);
+document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setBpm(bpm + +b.dataset.step));
+$('slider').oninput = e => setBpm(+e.target.value);
+$('beats').onchange = e => { S.beats = +e.target.value; save(); renderDots(); };
+$('revert').onclick = () => setBpm(curSong().bpm);
+$('saveBpm').onclick = () => {
+  const s = curSong(); if (!s) return;
+  s.bpm = bpm; s.bpmSource = 'manual'; save(); setBpm(bpm); renderSetlist();
+};
+
+// Tap tempo: média dos últimos toques, reinicia após 2 s parado
+function tapper(onBpm) {
+  let taps = [];
+  return () => {
+    const n = performance.now();
+    if (taps.length && n - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(n); taps = taps.slice(-8);
+    if (taps.length >= 2) onBpm(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)));
+  };
+}
+$('tap').onclick = tapper(v => setBpm(v));
+
+function go(i) {
+  const pl = curPl(); if (!pl || !pl.songs.length) return;
+  S.cur.idx = Math.max(0, Math.min(pl.songs.length - 1, i)); save();
+  loadSong();
+}
+$('prev').onclick = () => go(S.cur.idx - 1);
+$('next').onclick = () => go(S.cur.idx + 1);
+$('plSel').onchange = e => { S.cur = { pl: e.target.value, idx: 0 }; save(); renderMetro(); };
+
+function renderDots() {
+  $('dots').innerHTML = Array.from({ length: S.beats }, () => '<i></i>').join('');
+  $('beats').value = S.beats;
+}
+function links(s) {
+  const q = encodeURIComponent(`${s.artist} ${s.title}`.trim());
+  return `<a class="chip sp" href="${esc(s.spotify || 'https://open.spotify.com/search/' + q)}" target="_blank" rel="noopener">Spotify${s.spotify ? '' : ' (buscar)'}</a>` +
+         `<a class="chip yt" href="${esc(s.youtube || 'https://www.youtube.com/results?search_query=' + q)}" target="_blank" rel="noopener">YouTube${s.youtube ? '' : ' (buscar)'}</a>`;
+}
+function loadSong() {
+  const pl = curPl(), s = curSong();
+  $('pos').textContent = pl && pl.songs.length ? `${S.cur.idx + 1} de ${pl.songs.length}` : '';
+  $('sTitle').textContent = s ? s.title : (pl ? 'Playlist vazia' : 'Crie uma playlist');
+  $('sArtist').textContent = s ? s.artist : 'Adicione músicas na aba Playlists';
+  $('songLinks').innerHTML = s ? links(s) : '';
+  $('prev').disabled = !s || S.cur.idx === 0;
+  $('next').disabled = !s || S.cur.idx >= pl.songs.length - 1;
+  setBpm(s?.bpm || bpm);
+  renderSetlist();
+}
+function renderSetlist() {
+  const pl = curPl();
+  $('setlist').innerHTML = (pl?.songs || []).map((s, i) =>
+    `<li><button data-i="${i}" class="${i === S.cur.idx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(s.title)}</b><br><span class="muted">${esc(s.artist)}</span></span><span class="b">${s.bpm || '—'}</span></button></li>`).join('');
+}
+$('setlist').onclick = e => { const b = e.target.closest('[data-i]'); if (b) go(+b.dataset.i); };
+function renderMetro() {
+  $('plSel').innerHTML = S.playlists.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('') || '<option>Nenhuma playlist</option>';
+  if (curPl()) $('plSel').value = curPl().id;
+  renderDots(); loadSong();
+}
+// Atalhos de teclado: espaço = play/stop, setas = BPM / música
+addEventListener('keydown', e => {
+  if (S.tab !== 'metro' || e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowUp') setBpm(bpm + 1);
+  if (e.key === 'ArrowDown') setBpm(bpm - 1);
+  if (e.key === 'ArrowRight') go(S.cur.idx + 1);
+  if (e.key === 'ArrowLeft') go(S.cur.idx - 1);
+});
+
+/* ---------- Playlists ---------- */
+let openPl = null;
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function renderLists() {
+  $('plHome').hidden = !!openPl; $('plOne').hidden = !openPl;
+  if (openPl) return renderPl();
+  const q = norm($('gSearch').value);
+  const pls = S.playlists.filter(p => !q || norm(p.name).includes(q));
+  $('plCards').innerHTML = pls.map(p => {
+    const miss = p.songs.filter(s => !s.bpm).length;
+    return `<div class="card"><div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="muted">${p.songs.length} músicas${miss ? ` · ${miss} sem BPM` : ''}</span></div><button class="ghost" data-play="${p.id}">Tocar ▶</button></div>`;
+  }).join('') || (q ? '' : '<p class="empty">Nenhuma playlist ainda. Toque em "+ Nova".</p>');
+  // Pesquisa global por músicas dentro das playlists
+  const hits = [];
+  if (q) S.playlists.forEach(p => p.songs.forEach((s, i) => { if (norm(s.title + ' ' + s.artist).includes(q)) hits.push({ p, s, i }); }));
+  $('gHits').innerHTML = q ? (hits.length ? `<p class="muted" style="margin:14px 0 0">Músicas encontradas</p>` : '') + hits.slice(0, 40).map(h =>
+    `<div class="hit" data-pl="${h.p.id}" data-i="${h.i}"><b>${esc(h.s.title)}</b> · ${esc(h.s.artist)} <span class="muted">em ${esc(h.p.name)} · ${h.s.bpm || 'sem'} BPM</span></div>`).join('')
+    + (!hits.length && !pls.length ? '<p class="empty">Nada encontrado.</p>' : '') : '';
+}
+$('gSearch').oninput = renderLists;
+$('gHits').onclick = e => { const h = e.target.closest('[data-pl]'); if (h) { S.cur = { pl: h.dataset.pl, idx: +h.dataset.i }; save(); showTab('metro'); } };
+$('plCards').onclick = e => {
+  const o = e.target.closest('[data-open]'), p = e.target.closest('[data-play]');
+  if (o) { openPl = o.dataset.open; $('pSearch').value = ''; renderLists(); }
+  if (p) { S.cur = { pl: p.dataset.play, idx: 0 }; save(); showTab('metro'); }
+};
+$('back').onclick = () => { openPl = null; renderLists(); };
+$('playPl').onclick = () => { S.cur = { pl: openPl, idx: 0 }; save(); showTab('metro'); };
+
+function renderPl() {
+  const p = plById(openPl); if (!p) { openPl = null; return renderLists(); }
+  $('plName').textContent = p.name;
+  const miss = p.songs.filter(s => !s.bpm).length;
+  $('plInfo').textContent = `${p.songs.length} músicas${miss ? ` · ${miss} sem BPM` : ''}`;
+  const q = norm($('pSearch').value);
+  $('songs').innerHTML = p.songs.map((s, i) => ({ s, i })).filter(({ s }) => !q || norm(s.title + ' ' + s.artist).includes(q)).map(({ s, i }) =>
+    `<li><span class="grow" data-edit="${i}" style="cursor:pointer"><span class="t">${esc(s.title)}</span><br><span class="muted">${esc(s.artist)}${s.bpmSource ? ' · BPM: ' + esc(s.bpmSource) : ''}</span></span>
+     <span class="bp ${s.bpm ? '' : 'none'}">${s.bpm || 'sem BPM'}</span>
+     <button class="ico" data-up="${i}" aria-label="Subir" ${i ? '' : 'disabled'}>↑</button>
+     <button class="ico" data-down="${i}" aria-label="Descer" ${i < p.songs.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('')
+    || `<p class="empty">${q ? 'Nada encontrado.' : 'Sem músicas. Adicione ou importe links.'}</p>`;
+}
+$('pSearch').oninput = renderPl;
+$('songs').onclick = e => {
+  const p = plById(openPl), t = e.target.closest('[data-edit],[data-up],[data-down]'); if (!t) return;
+  if (t.dataset.edit) return editSong(+t.dataset.edit);
+  const i = +(t.dataset.up ?? t.dataset.down), j = t.dataset.up ? i - 1 : i + 1;
+  [p.songs[i], p.songs[j]] = [p.songs[j], p.songs[i]]; save(); renderPl();
+};
+
+// Criar / renomear
+let nameCb = null;
+function askName(title, val, cb) { $('nameTitle').textContent = title; $('nameIn').value = val; nameCb = cb; $('dlgName').showModal(); $('nameIn').focus(); }
+$('dlgName').onclose = () => { if ($('dlgName').returnValue === 'ok' && $('nameIn').value.trim()) nameCb?.($('nameIn').value.trim()); };
+$('newPl').onclick = () => askName('Nova playlist', '', n => { const p = { id: uid(), name: n, songs: [] }; S.playlists.push(p); save(); openPl = p.id; renderLists(); });
+$('renPl').onclick = () => askName('Renomear playlist', plById(openPl).name, n => { plById(openPl).name = n; save(); renderLists(); });
+
+// Confirmação
+let askCb = null;
+function ask(title, text, cb) { $('askTitle').textContent = title; $('askText').textContent = text; askCb = cb; $('dlgAsk').showModal(); }
+$('askNo').onclick = () => $('dlgAsk').close();
+$('askYes').onclick = () => { $('dlgAsk').close(); askCb?.(); };
+$('delPl').onclick = () => { const p = plById(openPl); ask('Excluir playlist?', `"${p.name}" e suas ${p.songs.length} músicas serão apagadas deste aparelho.`, () => {
+  S.playlists = S.playlists.filter(x => x.id !== p.id); if (S.cur.pl === p.id) S.cur = { pl: S.playlists[0]?.id || null, idx: 0 }; save(); openPl = null; renderLists(); }); };
+
+/* ---------- Editar música ---------- */
+let editIdx = null;
+function editSong(i) {
+  const p = plById(openPl), s = i == null ? {} : p.songs[i];
+  editIdx = i;
+  $('songDlgTitle').textContent = i == null ? 'Adicionar música' : 'Editar música';
+  $('sq').value = ''; $('sqRes').innerHTML = ''; $('songStatus').textContent = '';
+  $('fTitle').value = s.title || ''; $('fArtist').value = s.artist || '';
+  $('fSp').value = s.spotify || ''; $('fYt').value = s.youtube || ''; $('fBpm').value = s.bpm || '';
+  $('fDel').hidden = i == null;
+  $('dlgSong').dataset.src = s.bpmSource || '';
+  $('dlgSong').showModal();
+}
+$('addSong').onclick = () => editSong(null);
+$('fCancel').onclick = () => $('dlgSong').close();
+$('fSave').onclick = () => {
+  const p = plById(openPl), t = $('fTitle').value.trim();
+  if (!t) { status('songStatus', 'Informe o título.', true); return; }
+  const old = editIdx == null ? { id: uid() } : p.songs[editIdx];
+  const b = $('fBpm').value ? clamp(+$('fBpm').value) : null;
+  const s = { ...old, title: t, artist: $('fArtist').value.trim(), spotify: $('fSp').value.trim(), youtube: $('fYt').value.trim(), bpm: b,
+    bpmSource: b ? (b === old.bpm ? old.bpmSource : ($('dlgSong').dataset.src || 'manual')) : '' };
+  if (editIdx == null) p.songs.push(s); else p.songs[editIdx] = s;
+  save(); $('dlgSong').close(); renderPl();
+};
+$('fDel').onclick = () => { const p = plById(openPl), s = p.songs[editIdx]; $('dlgSong').close();
+  ask('Excluir música?', `"${s.title}" sai desta playlist.`, () => { p.songs.splice(editIdx, 1); if (S.cur.pl === p.id && S.cur.idx >= p.songs.length) S.cur.idx = Math.max(0, p.songs.length - 1); save(); renderPl(); }); };
+$('fBpm').oninput = () => $('dlgSong').dataset.src = 'manual';
+$('fTap').onclick = tapper(v => { $('fBpm').value = clamp(v); $('dlgSong').dataset.src = 'tap'; });
+$('fFind').onclick = async () => {
+  status('songStatus', 'Procurando BPM…');
+  const r = await findBpm({ title: $('fTitle').value, artist: $('fArtist').value, spotify: $('fSp').value });
+  if (r) { $('fBpm').value = r.bpm; $('dlgSong').dataset.src = r.source; status('songStatus', `Encontrado: ${r.bpm} BPM (${r.source}). Confira com o tap.`); }
+  else status('songStatus', 'Não encontrado. Use o Tap ou digite o BPM.', true);
+};
+// Pesquisa de música no catálogo do Deezer (sem chave)
+async function searchSongs() {
+  const q = $('sq').value.trim(); if (!q) return;
+  $('sqRes').innerHTML = '<span class="muted">Buscando…</span>';
+  try {
+    const d = await jsonp('https://api.deezer.com/search?limit=8&q=' + encodeURIComponent(q));
+    const list = d.data || [];
+    $('sqRes').innerHTML = list.map((t, i) => `<button data-r="${i}"><b>${esc(t.title)}</b> · ${esc(t.artist?.name)}</button>`).join('') || '<span class="muted">Nada encontrado.</span>';
+    $('sqRes').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const t = list[+b.dataset.r];
+      $('fTitle').value = t.title; $('fArtist').value = t.artist?.name || ''; $('sqRes').innerHTML = ''; $('fFind').click(); };
+  } catch { $('sqRes').innerHTML = '<span class="muted">Pesquisa indisponível aqui (sem acesso à internet para o Deezer). Preencha à mão.</span>'; }
+}
+$('sqGo').onclick = searchSongs;
+$('sq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); searchSongs(); } };
+
+function status(id, txt, err) { $(id).textContent = txt; $(id).classList.toggle('err', !!err); }
+
+/* ---------- Fontes de BPM (cascata) ---------- */
+function jsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = 'dz' + uid(), s = document.createElement('script');
+    const done = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { done(); rej(new Error('timeout')); }, 8000);
+    window[cb] = d => { done(); res(d); };
+    s.onerror = () => { done(); rej(new Error('rede')); };
+    s.src = url + (url.includes('?') ? '&' : '?') + 'output=jsonp&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+const spId = u => (String(u || '').match(/(?:spotify\.com\/(?:intl-[a-z]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/) || [])[1];
+const ytId = u => (String(u || '').match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/) || [])[1];
+const simple = s => norm(s).replace(/\(.*?\)|\[.*?\]|- .*remaster.*/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+async function viaGetSongBpm(s) {
+  if (!S.cfg.gsb || !s.title) return null;
+  const lookup = `song:${s.title} artist:${s.artist || ''}`.trim();
+  const r = await fetch(`https://api.getsong.co/search/?api_key=${encodeURIComponent(S.cfg.gsb)}&type=both&limit=5&lookup=${encodeURIComponent(lookup)}`);
+  const j = await r.json(); const list = Array.isArray(j.search) ? j.search : [];
+  const want = simple(s.title);
+  const hit = list.find(x => simple(x.title) === want && +x.tempo) || list.find(x => +x.tempo);
+  return hit ? { bpm: Math.round(+hit.tempo), source: 'GetSongBPM' } : null;
+}
+async function viaDeezer(s) {
+  let tr = null;
+  if (s.isrc) { tr = await jsonp('https://api.deezer.com/track/isrc:' + encodeURIComponent(s.isrc)); if (tr.error) tr = null; }
+  if (!tr && s.title) {
+    const q = s.artist ? `artist:"${s.artist}" track:"${s.title}"` : s.title;
+    const d = await jsonp('https://api.deezer.com/search?limit=1&q=' + encodeURIComponent(q));
+    if (d.data?.[0]) tr = await jsonp('https://api.deezer.com/track/' + d.data[0].id);
+  }
+  return tr && tr.bpm > 0 ? { bpm: Math.round(tr.bpm), source: 'Deezer' } : null;
+}
+async function viaRecco(s) {
+  const id = spId(s.spotify); if (!id) return null;
+  const r = await fetch('https://api.reccobeats.com/v1/audio-features?ids=' + id);
+  const j = await r.json(); const t = j.content?.[0]?.tempo;
+  return t ? { bpm: Math.round(t), source: 'ReccoBeats' } : null;
+}
+async function findBpm(s) {
+  for (const f of [viaGetSongBpm, viaDeezer, viaRecco]) {
+    try { const r = await f(s); if (r && r.bpm >= 30 && r.bpm <= 300) return r; } catch {}
+  }
+  return null;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function fillMissing(p, statusId) {
+  const miss = p.songs.filter(s => !s.bpm); let ok = 0;
+  for (let k = 0; k < miss.length; k++) {
+    status(statusId, `Buscando BPM ${k + 1} de ${miss.length}: ${miss[k].title}`);
+    const r = await findBpm(miss[k]);
+    if (r) { miss[k].bpm = r.bpm; miss[k].bpmSource = r.source; ok++; save(); if (openPl === p.id) renderPl(); }
+    await sleep(250);
+  }
+  status(statusId, miss.length ? `BPM encontrado para ${ok} de ${miss.length}. As que faltam: abra a música e use o Tap.` : 'Todas as músicas já têm BPM.', ok < miss.length);
+}
+$('fillBpm').onclick = () => fillMissing(plById(openPl), 'fillStatus');
+
+/* ---------- Importação: Spotify e YouTube ---------- */
+$('impBtn').onclick = () => { $('impUrl').value = ''; $('impText').value = ''; status('impStatus', ''); $('dlgImp').showModal(); };
+$('impCancel').onclick = () => $('dlgImp').close();
+
+function cleanYtTitle(t, channel) {
+  t = t.replace(/\s*[\(\[](official|oficial|video|vídeo|clipe|lyric|letra|audio|áudio|hd|4k|live|ao vivo)[^\)\]]*[\)\]]/gi, '').trim();
+  const m = t.split(/\s[-–—|]\s/);
+  if (m.length >= 2) return { artist: m[0].trim(), title: m.slice(1).join(' - ').trim() };
+  return { artist: String(channel || '').replace(/\s*-\s*Topic$/i, '').trim(), title: t };
+}
+async function ytPlaylist(listId) {
+  if (!S.cfg.yt) throw new Error('Para importar playlist do YouTube, coloque a chave da YouTube Data API em Ajustes.');
+  const out = []; let page = '';
+  do {
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(listId)}&key=${encodeURIComponent(S.cfg.yt)}${page ? '&pageToken=' + page : ''}`);
+    const j = await r.json(); if (j.error) throw new Error('YouTube: ' + j.error.message);
+    for (const it of j.items || []) {
+      const sn = it.snippet; if (!sn?.resourceId?.videoId || sn.title === 'Deleted video' || sn.title === 'Private video') continue;
+      out.push({ ...cleanYtTitle(sn.title, sn.videoOwnerChannelTitle), youtube: 'https://www.youtube.com/watch?v=' + sn.resourceId.videoId });
+    }
+    page = j.nextPageToken;
+  } while (page);
+  return out;
+}
+// Spotify: login PKCE no próprio aparelho (só playlists do usuário conectado, regra do Spotify desde fev/2026)
+const redirectUri = () => location.origin + location.pathname;
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function spLogin(pending) {
+  if (!S.cfg.sp) throw new Error('Para importar playlist do Spotify, coloque o Client ID do seu app Spotify em Ajustes.');
+  const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+  localStorage.setItem('bpmfast.pkce', JSON.stringify({ v, pending, pl: openPl }));
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ response_type: 'code', client_id: S.cfg.sp, scope: 'playlist-read-private playlist-read-collaborative',
+    code_challenge_method: 'S256', code_challenge: ch, redirect_uri: redirectUri() });
+}
+async function spToken() {
+  if (S.sp && S.sp.exp > Date.now() + 60000) return S.sp.at;
+  if (S.sp?.rt) {
+    const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: S.sp.rt, client_id: S.cfg.sp }) });
+    const j = await r.json(); if (j.access_token) { S.sp = { at: j.access_token, rt: j.refresh_token || S.sp.rt, exp: Date.now() + j.expires_in * 1000 }; save(); return S.sp.at; }
+  }
+  return null;
+}
+async function spFetch(url) {
+  const t = await spToken(); if (!t) return null;
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + t } });
+  if (r.status === 401) { S.sp = null; save(); return null; }
+  if (!r.ok) throw new Error('Spotify respondeu ' + r.status + (r.status === 403 ? ' (playlist de outra pessoa? O Spotify só libera as suas)' : ''));
+  return r.json();
+}
+const spTrack = t => t && t.type !== 'episode' ? { title: t.name, artist: (t.artists || []).map(a => a.name).join(', '), spotify: t.external_urls?.spotify || ('https://open.spotify.com/track/' + t.id), isrc: t.external_ids?.isrc } : null;
+async function spPlaylist(id, rawUrl) {
+  let j = await spFetch(`https://api.spotify.com/v1/playlists/${id}/items?limit=50`);
+  if (j === null) { await spLogin(rawUrl); return null; }
+  const out = [];
+  while (j) {
+    for (const it of j.items || []) { const t = spTrack(it.item || it.track); if (t) out.push(t); }
+    j = j.next ? await spFetch(j.next) : null;
+  }
+  return out;
+}
+async function resolveLine(line) {
+  const sid = spId(line), yid = ytId(line);
+  if (sid) {
+    try { const t = await spToken() && await spFetch('https://api.spotify.com/v1/tracks/' + sid); if (t) return spTrack(t); } catch {}
+    try { const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/' + sid)); const j = await r.json(); return { title: j.title, artist: '', spotify: 'https://open.spotify.com/track/' + sid }; } catch {}
+    return { title: 'Faixa do Spotify (editar nome)', artist: '', spotify: 'https://open.spotify.com/track/' + sid };
+  }
+  if (yid) {
+    const yt = 'https://www.youtube.com/watch?v=' + yid;
+    try { const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(yt)); const j = await r.json(); if (j.title) return { ...cleanYtTitle(j.title, j.author_name), youtube: yt }; } catch {}
+    return { title: 'Vídeo do YouTube (editar nome)', artist: '', youtube: yt };
+  }
+  const m = line.split(/\s[-–—]\s/);
+  return m.length >= 2 ? { artist: m[0].trim(), title: m.slice(1).join(' - ').trim() } : { title: line.trim(), artist: '' };
+}
+async function runImport(url, text) {
+  const p = plById(openPl); let got = [];
+  const ytList = (url.match(/[?&]list=([\w-]+)/) || [])[1], spList = (url.match(/playlist[\/:]([A-Za-z0-9]{22})/) || [])[1];
+  if (url && spList) { status('impStatus', 'Lendo playlist do Spotify…'); const r = await spPlaylist(spList, url); if (r === null) return; got = r; }
+  else if (url && ytList) { status('impStatus', 'Lendo playlist do YouTube…'); got = await ytPlaylist(ytList); }
+  else if (url) throw new Error('Não reconheci esse link de playlist.');
+  const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+  for (let k = 0; k < lines.length; k++) { status('impStatus', `Lendo link ${k + 1} de ${lines.length}…`); got.push(await resolveLine(lines[k])); }
+  if (!got.length) throw new Error('Nada para importar.');
+  got.forEach(g => p.songs.push({ id: uid(), title: g.title || 'Sem título', artist: g.artist || '', spotify: g.spotify || '', youtube: g.youtube || '', isrc: g.isrc || '', bpm: null, bpmSource: '' }));
+  save(); renderPl();
+  status('impStatus', `${got.length} músicas importadas.`);
+  if ($('impBpm').checked) fillMissing(p, 'impStatus');
+}
+$('impGo').onclick = async () => {
+  try { await runImport($('impUrl').value.trim(), $('impText').value); }
+  catch (e) { status('impStatus', e.message || 'Falha ao importar.', true); }
+};
+// Volta do login do Spotify
+(async () => {
+  const qs = new URLSearchParams(location.search), code = qs.get('code');
+  if (!code && !qs.get('error')) return;
+  history.replaceState(null, '', location.pathname);
+  let pk; try { pk = JSON.parse(localStorage.getItem('bpmfast.pkce')); } catch {}
+  localStorage.removeItem('bpmfast.pkce');
+  if (!code || !pk) return;
+  try {
+    const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri(), client_id: S.cfg.sp, code_verifier: pk.v }) });
+    const j = await r.json(); if (!j.access_token) throw new Error(j.error_description || 'login recusado');
+    S.sp = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + j.expires_in * 1000 }; save();
+    if (pk.pending && plById(pk.pl)) {
+      openPl = pk.pl; showTab('lists'); $('impUrl').value = pk.pending; $('impText').value = ''; $('dlgImp').showModal(); $('impGo').click();
+    }
+  } catch (e) { alertStatus('Spotify: ' + e.message); }
+})();
+function alertStatus(t) { showTab('lists'); status('fillStatus', t, true); }
+
+/* ---------- Ajustes e backup ---------- */
+$('cfgBtn').onclick = () => {
+  $('kGsb').value = S.cfg.gsb; $('kYt').value = S.cfg.yt; $('kSp').value = S.cfg.sp;
+  $('spRedirect').textContent = `Redirect URI para cadastrar no Spotify: ${redirectUri()}${S.sp ? ' · Spotify conectado' : ''}`;
+  $('backup').value = JSON.stringify({ playlists: S.playlists });
+  status('cfgStatus', ''); $('dlgCfg').showModal();
+};
+$('cfgSave').onclick = () => { S.cfg = { gsb: $('kGsb').value.trim(), yt: $('kYt').value.trim(), sp: $('kSp').value.trim() }; save(); $('dlgCfg').close(); };
+$('spOut').onclick = () => { S.sp = null; save(); status('cfgStatus', 'Spotify desconectado.'); };
+$('bkCopy').onclick = async () => { try { await navigator.clipboard.writeText($('backup').value); status('cfgStatus', 'Backup copiado.'); } catch { $('backup').select(); status('cfgStatus', 'Selecione o texto e copie.', true); } };
+$('bkLoad').onclick = () => {
+  try { const d = JSON.parse($('backup').value); if (!Array.isArray(d.playlists)) throw 0;
+    ask('Restaurar backup?', 'As playlists atuais serão substituídas pelas do backup.', () => { S.playlists = d.playlists; S.cur = { pl: d.playlists[0]?.id || null, idx: 0 }; save(); $('dlgCfg').close(); openPl = null; showTab(S.tab); }); }
+  catch { status('cfgStatus', 'Backup inválido.', true); }
+};
+
+/* ---------- Início ---------- */
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
+showTab(S.tab === 'lists' ? 'lists' : 'metro');
+}
+</script>
+</body>
+</html>
