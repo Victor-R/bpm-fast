@@ -90,6 +90,10 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);mar
 .songs li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .songs .t{font-weight:600}
 .songs .drag{min-width:40px;min-height:44px;padding:0;background:none;color:var(--dim);font-size:22px;line-height:1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.songs .pos{min-width:40px;min-height:40px;padding:0 6px;background:none;border:1px solid var(--line);border-radius:10px;font:700 16px Archivo,sans-serif;font-variant-numeric:tabular-nums;color:var(--dim)}
+.songs span.pos{display:inline-flex;align-items:center;justify-content:center;border-color:transparent}
+.songs input.pos{width:52px;min-height:40px;padding:0 4px;-moz-appearance:textfield;color:var(--ink);border-color:var(--acc);text-align:center}
+.songs input.pos::-webkit-inner-spin-button,.songs input.pos::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .songs li.dragging{position:relative;z-index:3;background:#12303a;border-radius:12px;box-shadow:0 10px 28px #0009;border-bottom-color:transparent}
 .songs li.dragging .drag{cursor:grabbing;color:var(--acc)}
 .songs.sorting li{-webkit-user-select:none;user-select:none}
@@ -479,15 +483,34 @@ function renderPl() {
   const q = norm($('pSearch').value);
   const sortable = !q && p.songs.length > 1;
   $('songs').innerHTML = p.songs.map((s, i) => ({ s, i })).filter(({ s }) => !q || norm(s.title + ' ' + s.artist).includes(q)).map(({ s, i }) =>
-    `<li data-i="${i}">${sortable ? `<button class="drag" data-drag="${i}" aria-label="Mover ${esc(s.title)} (arraste, ou use as setas ↑ ↓)" title="Arraste para mudar a ordem">⠿</button>` : ''}<span class="grow" data-edit="${i}" style="cursor:pointer"><span class="t">${esc(s.title)}</span><br><span class="muted">${esc(s.artist)}${s.bpmSource ? ' · BPM: ' + esc(s.bpmSource) : ''}</span></span>
+    `<li data-i="${i}">${sortable ? `<button class="drag" data-drag="${i}" aria-label="Mover ${esc(s.title)} (arraste, ou use as setas ↑ ↓)" title="Arraste para mudar a ordem">⠿</button>` : ''}${sortable ? `<button class="pos" data-pos="${i}" aria-label="Posição ${i + 1}. Toque para mudar" title="Toque para digitar a nova posição">${i + 1}</button>` : `<span class="pos">${i + 1}</span>`}<span class="grow" data-edit="${i}" style="cursor:pointer"><span class="t">${esc(s.title)}</span><br><span class="muted">${esc(s.artist)}${s.bpmSource ? ' · BPM: ' + esc(s.bpmSource) : ''}</span></span>
      <span class="bp ${s.bpm ? '' : 'none'}">${s.bpm || 'sem BPM'}</span></li>`).join('')
     || `<p class="empty">${q ? 'Nada encontrado.' : 'Sem músicas. Adicione ou importe links.'}</p>`;
 }
 $('pSearch').oninput = renderPl;
 $('songs').onclick = e => {
   if (dragJustEnded) return;
+  const n = e.target.closest('button[data-pos]'); if (n) return editPos(n);
   const t = e.target.closest('[data-edit]'); if (t) editSong(+t.dataset.edit);
 };
+// Toque no número: vira um campo para digitar a nova posição (Enter ou sair do campo confirma, Esc cancela)
+function editPos(btn) {
+  const p = plById(openPl), from = +btn.dataset.pos;
+  const inp = document.createElement('input');
+  Object.assign(inp, { type: 'number', inputMode: 'numeric', min: 1, max: p.songs.length, value: from + 1, className: 'pos' });
+  inp.setAttribute('aria-label', `Nova posição (1 a ${p.songs.length})`);
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const to = Math.max(1, Math.min(p.songs.length, Math.round(+inp.value) || from + 1)) - 1;
+    if (ok) moveSong(p, from, to);
+    renderPl();
+    if (ok) $('songs').querySelector(`[data-pos="${to}"]`)?.focus();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } };
+  inp.onblur = () => finish(true);
+}
 // Move a música de "from" para "to" e mantém a música atual do metrônomo apontando para a mesma faixa
 function moveSong(p, from, to) {
   if (from === to || to < 0 || to >= p.songs.length) return false;
