@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b1a1f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="config.js"></script>
+<script src="config.js?v=dev"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -719,7 +719,7 @@ function alertStatus(t) { showTab('lists'); status('fillStatus', t, true); }
 /* ---------- Ajustes e backup ---------- */
 $('cfgBtn').onclick = () => {
   const on = v => v ? 'ativa' : 'não configurada';
-  $('cfgInfo').textContent = `Chaves (definidas nos secrets do GitHub): GetSongBPM ${on(S.cfg.gsb)} · YouTube ${on(S.cfg.yt)} · Spotify ${on(S.cfg.sp)}.`;
+  $('cfgInfo').textContent = `Chaves (definidas nos secrets do GitHub): GetSongBPM ${on(S.cfg.gsb)} · YouTube ${on(S.cfg.yt)} · Spotify ${on(S.cfg.sp)}. Versão: ${ENV.BUILD || 'local'}.`;
   $('spRedirect').textContent = `Redirect URI para cadastrar no Spotify: ${redirectUri()}${S.sp ? ' · Spotify conectado' : ''}`;
   $('backup').value = JSON.stringify({ playlists: S.playlists });
   status('cfgStatus', ''); $('dlgCfg').showModal();
@@ -734,7 +734,12 @@ $('bkLoad').onclick = () => {
 };
 
 /* ---------- Início ---------- */
-try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
+// Ao publicar versão nova, o service worker novo assume e a página recarrega uma vez
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+} } catch {}
 showTab(S.tab === 'lists' ? 'lists' : 'metro');
 }
 </script>

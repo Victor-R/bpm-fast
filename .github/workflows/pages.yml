@@ -33,11 +33,14 @@ jobs:
           node -e '
             const k = ["GETSONGBPM_API_KEY","YOUTUBE_API_KEY","SPOTIFY_CLIENT_ID"];
             const cfg = Object.fromEntries(k.map(n => [n, process.env[n] || ""]));
+            cfg.BUILD = process.env.GITHUB_SHA.slice(0, 7) + "-" + process.env.GITHUB_RUN_ATTEMPT;
             require("fs").writeFileSync("_site/config.js", "window.BPM_CONFIG = " + JSON.stringify(cfg) + ";\n");
             console.log("Chaves presentes:", k.filter(n => cfg[n]).join(", ") || "nenhuma");
           '
           # Nova versão do cache a cada deploy
-          sed -i "s/bpmfast-v[0-9a-z]*/bpmfast-${GITHUB_SHA::7}/" _site/sw.js
+          V="${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s/bpmfast-v[0-9a-z]*/bpmfast-$V/" _site/sw.js
+          sed -i "s/config.js?v=dev/config.js?v=$V/" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
