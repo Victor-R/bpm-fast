@@ -21,12 +21,29 @@ O deploy roda pelo GitHub Actions (`.github/workflows/pages.yml`) e gera `config
 |---|---|
 | `GETSONGBPM_API_KEY` | Busca de BPM no GetSongBPM (exige link de volta, já incluso no app) |
 | `YOUTUBE_API_KEY` | Importar playlists do YouTube |
+| `SUPABASE_URL` | Sincronização na nuvem: URL do projeto Supabase (`https://xxxx.supabase.co`) |
+| `SUPABASE_ANON_KEY` | Sincronização na nuvem: chave pública (publishable `sb_publishable_…` ou a antiga anon). Nunca use a secret/service_role |
 | `SPOTIFY_CLIENT_ID` | Login no Spotify para importar playlists da própria conta. Redirect URI: `https://victor-r.github.io/bpm-fast/` |
 
 Atenção: o site é estático, então as chaves aparecem no `config.js` publicado. Elas não ficam no código, mas quem abrir o site consegue vê-las. Restrinja a chave do YouTube por referenciador HTTP (`https://victor-r.github.io/*`) no Google Cloud. O Client ID do Spotify é público por natureza. A chave do GetSongBPM não tem restrição; para escondê-la de verdade seria preciso um proxy no servidor.
 
 O GitHub Pages precisa estar com Source = **GitHub Actions** (Settings → Pages).
 
-Os dados ficam no `localStorage` do aparelho. Use Ajustes → Backup para copiar.
+Os dados ficam no `localStorage` do aparelho (funciona sem internet). Use Ajustes → Backup para copiar.
+
+## Sincronização na nuvem (Supabase)
+
+Com `SUPABASE_URL` e `SUPABASE_ANON_KEY` configurados, aparece em Ajustes a seção "Sincronizar na nuvem". Depois de entrar (Google ou código por e-mail), as playlists sobem e passam a sincronizar entre aparelhos. O app continua funcionando offline; as mudanças sobem quando a conexão volta. Em conflito, vence a edição mais recente de cada playlist. Metrônomo, compasso e aba aberta continuam por aparelho.
+
+Configuração (uma vez, na conta do Supabase, plano gratuito):
+
+1. Crie um projeto em [supabase.com](https://supabase.com).
+2. **SQL Editor** → cole `supabase/schema.sql` → Run. Cria a tabela `playlists` com Row Level Security (cada pessoa só acessa as próprias).
+3. **Authentication → URL Configuration:** Site URL `https://victor-r.github.io/bpm-fast/` e, em Redirect URLs, `https://victor-r.github.io/bpm-fast/**`.
+4. **Authentication → Emails → Magic Link:** inclua `{{ .Token }}` no corpo do e-mail (ex.: `<p>Seu código: <b>{{ .Token }}</b></p>`). No iPhone, o app instalado na Tela de Início não recebe o link do e-mail, por isso o login usa o código.
+5. (Opcional) **Login com Google:** no Google Cloud, crie um OAuth Client do tipo "Web application" com redirect `https://<seu-projeto>.supabase.co/auth/v1/callback`, e cole Client ID e Secret em **Authentication → Sign In / Providers → Google**.
+6. **Project Settings → API Keys:** copie a URL do projeto e a chave pública para os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` do GitHub e rode de novo o workflow "Publicar no GitHub Pages".
+
+A biblioteca `@supabase/supabase-js` é baixada do npm no deploy (versão fixa em `pages.yml`) e servida em `vendor/`, então fica no cache offline como o resto do app.
 
 Sem build: é só `index.html`, `sw.js` e o manifest. Ao publicar mudanças, troque a versão `V` em `sw.js`.
