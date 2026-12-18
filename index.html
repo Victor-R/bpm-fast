@@ -341,10 +341,27 @@ function draw() {
   }
   requestAnimationFrame(draw);
 }
+// iPhone/Safari: o Web Audio fica mudo com a chave silenciosa ligada. Pedir a sessão de áudio
+// "playback" (Safari 16.4+) e manter um <audio> silencioso tocando faz o som sair pelo canal de mídia.
+let silentEl = null;
+function silentWavUrl() {
+  const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
+  silentEl.play().catch(() => {});
+  // Um buffer vazio tocado dentro do toque "destrava" o contexto em versões antigas do iOS
+  const src = ac.createBufferSource(); src.buffer = ac.createBuffer(1, 1, 22050); src.connect(ac.destination); src.start(0);
+}
 async function start() {
   try {
     ac ||= new (window.AudioContext || window.webkitAudioContext)();
-    await ac.resume();
+    unlockAudio();
+    if (ac.state !== 'running') await ac.resume();
   } catch { return; }
   playing = true; beatN = 0; queue = []; nextT = ac.currentTime + 0.06;
   scheduler(); timer = setInterval(scheduler, 25); requestAnimationFrame(draw);
@@ -356,8 +373,11 @@ function stop() {
   $('play').textContent = 'Play'; $('play').classList.remove('on');
   [...$('bar').children].forEach(d => d.classList.remove('on'));
   try { wake?.release(); } catch {} wake = null;
+  silentEl?.pause();
 }
 $('play').onclick = () => playing ? stop() : start();
+// Ao voltar do segundo plano o iOS deixa o contexto "interrupted"; tenta retomar
+document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && ac?.state !== 'running') ac.resume().catch(() => {}); });
 
 function setBpm(v) {
   bpm = clamp(v);
