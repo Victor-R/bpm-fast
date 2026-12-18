@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0b1a1f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -238,17 +239,14 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 
 <dialog id="dlgCfg">
   <h3>Ajustes</h3>
-  <p class="muted">As chaves ficam só neste aparelho. Sem elas, o app funciona com links colados, busca no Deezer e BPM manual ou por tap.</p>
-  <label for="kGsb">Chave da API GetSongBPM</label><input id="kGsb" autocomplete="off">
-  <label for="kYt">Chave da YouTube Data API</label><input id="kYt" autocomplete="off">
-  <label for="kSp">Client ID do app no Spotify</label><input id="kSp" autocomplete="off">
+  <p class="muted" id="cfgInfo"></p>
   <p class="muted" id="spRedirect"></p>
   <div class="row"><button class="ghost" id="spOut">Desconectar Spotify</button></div>
   <label for="backup">Backup (copie para guardar, ou cole um backup e restaure)</label>
   <textarea id="backup"></textarea>
   <div class="row"><button class="ghost" id="bkCopy">Copiar backup</button><button class="ghost" id="bkLoad">Restaurar backup</button></div>
   <div class="status" id="cfgStatus"></div>
-  <div class="actions"><button class="primary" id="cfgSave">Salvar</button></div>
+  <div class="actions"><button class="primary" id="cfgSave">Fechar</button></div>
 </dialog>
 
 <script>
@@ -273,7 +271,9 @@ function seed() {
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { S = seed(); }
-S.cfg ||= { gsb: '', yt: '', sp: '' };
+// Chaves vêm de config.js, gerado no deploy a partir dos secrets do GitHub (não ficam no repositório)
+const ENV = window.BPM_CONFIG || {};
+S.cfg = { gsb: ENV.GETSONGBPM_API_KEY || '', yt: ENV.YOUTUBE_API_KEY || '', sp: ENV.SPOTIFY_CLIENT_ID || '' };
 if (!S.cur.pl && S.playlists[0]) S.cur.pl = S.playlists[0].id;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -612,7 +612,7 @@ function cleanYtTitle(t, channel) {
   return { artist: String(channel || '').replace(/\s*-\s*Topic$/i, '').trim(), title: t };
 }
 async function ytPlaylist(listId) {
-  if (!S.cfg.yt) throw new Error('Para importar playlist do YouTube, coloque a chave da YouTube Data API em Ajustes.');
+  if (!S.cfg.yt) throw new Error('Para importar playlist do YouTube, o secret YOUTUBE_API_KEY precisa estar configurado no GitHub.');
   const out = []; let page = '';
   do {
     const r = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(listId)}&key=${encodeURIComponent(S.cfg.yt)}${page ? '&pageToken=' + page : ''}`);
@@ -629,7 +629,7 @@ async function ytPlaylist(listId) {
 const redirectUri = () => location.origin + location.pathname;
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function spLogin(pending) {
-  if (!S.cfg.sp) throw new Error('Para importar playlist do Spotify, coloque o Client ID do seu app Spotify em Ajustes.');
+  if (!S.cfg.sp) throw new Error('Para importar playlist do Spotify, o secret SPOTIFY_CLIENT_ID precisa estar configurado no GitHub.');
   const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   localStorage.setItem('bpmfast.pkce', JSON.stringify({ v, pending, pl: openPl }));
@@ -718,12 +718,13 @@ function alertStatus(t) { showTab('lists'); status('fillStatus', t, true); }
 
 /* ---------- Ajustes e backup ---------- */
 $('cfgBtn').onclick = () => {
-  $('kGsb').value = S.cfg.gsb; $('kYt').value = S.cfg.yt; $('kSp').value = S.cfg.sp;
+  const on = v => v ? 'ativa' : 'não configurada';
+  $('cfgInfo').textContent = `Chaves (definidas nos secrets do GitHub): GetSongBPM ${on(S.cfg.gsb)} · YouTube ${on(S.cfg.yt)} · Spotify ${on(S.cfg.sp)}.`;
   $('spRedirect').textContent = `Redirect URI para cadastrar no Spotify: ${redirectUri()}${S.sp ? ' · Spotify conectado' : ''}`;
   $('backup').value = JSON.stringify({ playlists: S.playlists });
   status('cfgStatus', ''); $('dlgCfg').showModal();
 };
-$('cfgSave').onclick = () => { S.cfg = { gsb: $('kGsb').value.trim(), yt: $('kYt').value.trim(), sp: $('kSp').value.trim() }; save(); $('dlgCfg').close(); };
+$('cfgSave').onclick = () => $('dlgCfg').close();
 $('spOut').onclick = () => { S.sp = null; save(); status('cfgStatus', 'Spotify desconectado.'); };
 $('bkCopy').onclick = async () => { try { await navigator.clipboard.writeText($('backup').value); status('cfgStatus', 'Backup copiado.'); } catch { $('backup').select(); status('cfgStatus', 'Selecione o texto e copie.', true); } };
 $('bkLoad').onclick = () => {

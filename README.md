@@ -13,11 +13,19 @@ Abra o link do GitHub Pages no navegador do celular:
 - **iPhone (Safari):** Compartilhar → "Adicionar à Tela de Início".
 - **Android (Chrome):** menu ⋮ → "Instalar app".
 
-## Chaves (opcionais, ficam só no aparelho)
+## Chaves (variáveis de ambiente)
 
-- **GetSongBPM:** cadastro gratuito em getsongbpm.com/api (exige link de volta para o site, já incluso no app).
-- **YouTube Data API:** chave do Google Cloud com a YouTube Data API v3 ativada.
-- **Spotify:** crie um app em developer.spotify.com, copie o Client ID e cadastre como Redirect URI o endereço mostrado em Ajustes. Pelas regras do Spotify, só importa playlists da própria conta.
+O deploy roda pelo GitHub Actions (`.github/workflows/pages.yml`) e gera `config.js` a partir destes secrets do repositório (Settings → Secrets and variables → Actions):
+
+| Secret | Para quê |
+|---|---|
+| `GETSONGBPM_API_KEY` | Busca de BPM no GetSongBPM (exige link de volta, já incluso no app) |
+| `YOUTUBE_API_KEY` | Importar playlists do YouTube |
+| `SPOTIFY_CLIENT_ID` | Login no Spotify para importar playlists da própria conta. Redirect URI: `https://victor-r.github.io/bpm-fast/` |
+
+Atenção: o site é estático, então as chaves aparecem no `config.js` publicado. Elas não ficam no código, mas quem abrir o site consegue vê-las. Restrinja a chave do YouTube por referenciador HTTP (`https://victor-r.github.io/*`) no Google Cloud. O Client ID do Spotify é público por natureza. A chave do GetSongBPM não tem restrição; para escondê-la de verdade seria preciso um proxy no servidor.
+
+O GitHub Pages precisa estar com Source = **GitHub Actions** (Settings → Pages).
 
 Os dados ficam no `localStorage` do aparelho. Use Ajustes → Backup para copiar.
 

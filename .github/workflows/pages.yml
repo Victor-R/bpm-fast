@@ -1,0 +1,46 @@
+name: Publicar no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar site com as chaves dos secrets
+        env:
+          GETSONGBPM_API_KEY: ${{ secrets.GETSONGBPM_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+        run: |
+          mkdir _site
+          cp index.html sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png .nojekyll _site/
+          node -e '
+            const k = ["GETSONGBPM_API_KEY","YOUTUBE_API_KEY","SPOTIFY_CLIENT_ID"];
+            const cfg = Object.fromEntries(k.map(n => [n, process.env[n] || ""]));
+            require("fs").writeFileSync("_site/config.js", "window.BPM_CONFIG = " + JSON.stringify(cfg) + ";\n");
+            console.log("Chaves presentes:", k.filter(n => cfg[n]).join(", ") || "nenhuma");
+          '
+          # Nova versão do cache a cada deploy
+          sed -i "s/bpmfast-v[0-9a-z]*/bpmfast-${GITHUB_SHA::7}/" _site/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
