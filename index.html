@@ -62,7 +62,8 @@ nav.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px 0 va
 #bpm{font:800 clamp(80px,26vw,140px)/.95 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #bpmLbl{color:var(--dim);font-size:14px;margin-top:2px}
 #bpmLbl.changed{color:var(--acc)}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px}
+.steps button{padding:0 4px;font-variant-numeric:tabular-nums}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);margin-top:12px;min-height:32px}
 .transport{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;align-items:center}
 .transport button{min-height:72px;font-weight:600}
@@ -89,6 +90,14 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);mar
 .songs{list-style:none;padding:0;margin:12px 0 0}
 .songs li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .songs .t{font-weight:600}
+.songs .drag{min-width:40px;min-height:44px;padding:0;background:none;color:var(--dim);font-size:22px;line-height:1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.songs .pos{min-width:40px;min-height:40px;padding:0 6px;background:none;border:1px solid var(--line);border-radius:10px;font:700 16px Archivo,sans-serif;font-variant-numeric:tabular-nums;color:var(--dim)}
+.songs span.pos{display:inline-flex;align-items:center;justify-content:center;border-color:transparent}
+.songs input.pos{width:52px;min-height:40px;padding:0 4px;-moz-appearance:textfield;color:var(--ink);border-color:var(--acc);text-align:center}
+.songs input.pos::-webkit-inner-spin-button,.songs input.pos::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.songs li.dragging{position:relative;z-index:3;background:#12303a;border-radius:12px;box-shadow:0 10px 28px #0009;border-bottom-color:transparent}
+.songs li.dragging .drag{cursor:grabbing;color:var(--acc)}
+.songs.sorting li{-webkit-user-select:none;user-select:none}
 .songs .bp{font:800 20px Archivo,sans-serif;min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
 .songs .bp.none{color:var(--acc);font-size:14px}
 .ico{min-width:44px;padding:0 10px;background:none;border:1px solid var(--line)}
@@ -137,8 +146,8 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     </div>
     <input type="range" id="slider" min="30" max="300" value="120" aria-label="BPM">
     <div class="steps">
-      <button data-step="-5">−5</button><button data-step="-1">−1</button>
-      <button data-step="1">+1</button><button data-step="5">+5</button>
+      <button data-mul="0.5" aria-label="Metade do BPM">1/2</button><button data-step="-10">−10</button><button data-step="-1">−1</button>
+      <button data-step="1">+1</button><button data-step="10">+10</button><button data-mul="2" aria-label="Dobro do BPM">2x</button>
     </div>
   </div>
   <div class="transport">
@@ -362,6 +371,7 @@ function setBpm(v) {
 $('minus').onclick = () => setBpm(bpm - 1);
 $('plus').onclick = () => setBpm(bpm + 1);
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setBpm(bpm + +b.dataset.step));
+document.querySelectorAll('[data-mul]').forEach(b => b.onclick = () => setBpm(bpm * +b.dataset.mul));
 $('slider').oninput = e => setBpm(+e.target.value);
 $('meter').onchange = e => { S.meter = e.target.value; S.acc = defAcc(beatsOf(S.meter)); beatN = 0; save(); renderBar(); };
 $('bar').onclick = e => {
@@ -473,20 +483,102 @@ function renderPl() {
   const miss = p.songs.filter(s => !s.bpm).length;
   $('plInfo').textContent = `${p.songs.length} músicas${miss ? ` · ${miss} sem BPM` : ''}`;
   const q = norm($('pSearch').value);
+  const sortable = !q && p.songs.length > 1;
   $('songs').innerHTML = p.songs.map((s, i) => ({ s, i })).filter(({ s }) => !q || norm(s.title + ' ' + s.artist).includes(q)).map(({ s, i }) =>
-    `<li><span class="grow" data-edit="${i}" style="cursor:pointer"><span class="t">${esc(s.title)}</span><br><span class="muted">${esc(s.artist)}${s.bpmSource ? ' · BPM: ' + esc(s.bpmSource) : ''}</span></span>
-     <span class="bp ${s.bpm ? '' : 'none'}">${s.bpm || 'sem BPM'}</span>
-     <button class="ico" data-up="${i}" aria-label="Subir" ${i ? '' : 'disabled'}>↑</button>
-     <button class="ico" data-down="${i}" aria-label="Descer" ${i < p.songs.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('')
+    `<li data-i="${i}">${sortable ? `<button class="drag" data-drag="${i}" aria-label="Mover ${esc(s.title)} (arraste, ou use as setas ↑ ↓)" title="Arraste para mudar a ordem">⠿</button>` : ''}${sortable ? `<button class="pos" data-pos="${i}" aria-label="Posição ${i + 1}. Toque para mudar" title="Toque para digitar a nova posição">${i + 1}</button>` : `<span class="pos">${i + 1}</span>`}<span class="grow" data-edit="${i}" style="cursor:pointer"><span class="t">${esc(s.title)}</span><br><span class="muted">${esc(s.artist)}${s.bpmSource ? ' · BPM: ' + esc(s.bpmSource) : ''}</span></span>
+     <span class="bp ${s.bpm ? '' : 'none'}">${s.bpm || 'sem BPM'}</span></li>`).join('')
     || `<p class="empty">${q ? 'Nada encontrado.' : 'Sem músicas. Adicione ou importe links.'}</p>`;
 }
 $('pSearch').oninput = renderPl;
 $('songs').onclick = e => {
-  const p = plById(openPl), t = e.target.closest('[data-edit],[data-up],[data-down]'); if (!t) return;
-  if (t.dataset.edit) return editSong(+t.dataset.edit);
-  const i = +(t.dataset.up ?? t.dataset.down), j = t.dataset.up ? i - 1 : i + 1;
-  [p.songs[i], p.songs[j]] = [p.songs[j], p.songs[i]]; save(); renderPl();
+  if (dragJustEnded) return;
+  const n = e.target.closest('button[data-pos]'); if (n) return editPos(n);
+  const t = e.target.closest('[data-edit]'); if (t) editSong(+t.dataset.edit);
 };
+// Toque no número: vira um campo para digitar a nova posição (Enter ou sair do campo confirma, Esc cancela)
+function editPos(btn) {
+  const p = plById(openPl), from = +btn.dataset.pos;
+  const inp = document.createElement('input');
+  Object.assign(inp, { type: 'number', inputMode: 'numeric', min: 1, max: p.songs.length, value: from + 1, className: 'pos' });
+  inp.setAttribute('aria-label', `Nova posição (1 a ${p.songs.length})`);
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const to = Math.max(1, Math.min(p.songs.length, Math.round(+inp.value) || from + 1)) - 1;
+    if (ok) moveSong(p, from, to);
+    renderPl();
+    if (ok) $('songs').querySelector(`[data-pos="${to}"]`)?.focus();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } };
+  inp.onblur = () => finish(true);
+}
+// Move a música de "from" para "to" e mantém a música atual do metrônomo apontando para a mesma faixa
+function moveSong(p, from, to) {
+  if (from === to || to < 0 || to >= p.songs.length) return false;
+  const [s] = p.songs.splice(from, 1); p.songs.splice(to, 0, s);
+  if (S.cur.pl === p.id) {
+    const c = S.cur.idx;
+    if (c === from) S.cur.idx = to;
+    else if (from < c && to >= c) S.cur.idx = c - 1;
+    else if (from > c && to <= c) S.cur.idx = c + 1;
+  }
+  save(); return true;
+}
+// Teclado: setas no puxador movem a música
+$('songs').onkeydown = e => {
+  const h = e.target.closest('[data-drag]'); if (!h || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const i = +h.dataset.drag, j = i + (e.key === 'ArrowUp' ? -1 : 1);
+  if (moveSong(plById(openPl), i, j)) { renderPl(); $('songs').querySelector(`[data-drag="${j}"]`)?.focus(); }
+};
+// Arrastar e soltar pelo puxador ⠿ (toque e mouse, via Pointer Events)
+let drag = null, dragJustEnded = false;
+$('songs').addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-drag]'); if (!h || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  const li = h.closest('li'), list = $('songs');
+  h.setPointerCapture(e.pointerId);
+  drag = { li, id: e.pointerId, from: +li.dataset.i, y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top, raf: 0, speed: 0 };
+  li.classList.add('dragging'); list.classList.add('sorting');
+  navigator.vibrate?.(15);
+});
+function dragMove(clientY) {
+  const { li } = drag, list = $('songs');
+  drag.y = clientY;
+  // Troca de lugar quando o centro do item arrastado passa do meio do vizinho
+  const mid = clientY;
+  const prev = li.previousElementSibling, next = li.nextElementSibling;
+  if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) list.insertBefore(li, prev);
+  else if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) list.insertBefore(next, li);
+  // Mantém o item sob o dedo: deslocamento = posição do dedo menos a posição natural no layout
+  li.style.transform = 'none';
+  const natural = li.getBoundingClientRect();
+  li.style.transform = `translateY(${clientY - drag.grab - natural.top}px)`;
+}
+$('songs').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  dragMove(e.clientY);
+  // Rolagem automática perto das bordas da tela
+  const edge = 70, vh = innerHeight, bottomBar = 70;
+  drag.speed = e.clientY < edge ? -Math.ceil((edge - e.clientY) / 6) : e.clientY > vh - bottomBar - edge ? Math.ceil((e.clientY - (vh - bottomBar - edge)) / 6) : 0;
+  if (drag.speed && !drag.raf) {
+    const step = () => { if (!drag || !drag.speed) { if (drag) drag.raf = 0; return; } scrollBy(0, drag.speed); dragMove(drag.y); drag.raf = requestAnimationFrame(step); };
+    drag.raf = requestAnimationFrame(step);
+  }
+});
+function dragEnd(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { li, from } = drag, list = $('songs');
+  cancelAnimationFrame(drag.raf);
+  const to = [...list.children].indexOf(li);
+  drag = null;
+  list.classList.remove('sorting');
+  if (e.type !== 'pointercancel' && moveSong(plById(openPl), from, to)) { dragJustEnded = true; setTimeout(() => dragJustEnded = false, 50); }
+  renderPl();
+}
+$('songs').addEventListener('pointerup', dragEnd);
+$('songs').addEventListener('pointercancel', dragEnd);
 
 // Criar / renomear
 let nameCb = null;
