@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="config.js?v=dev"></script>
+<script src="sync.js?v=dev"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -114,6 +115,11 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 .results button{text-align:left;padding:8px 12px;background:#12303a}
 .status{font-size:14px;color:var(--ok);min-height:1.5em;margin-top:8px;white-space:pre-line}
 .status.err{color:#ffb3aa}
+.acct{border:1px solid var(--line);border-radius:14px;padding:12px;margin:4px 0 12px}
+.acct h4{margin:0 0 4px;font:800 17px Archivo,sans-serif}
+.acct .status{margin-top:4px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle}
+.sdot.off{background:var(--dim)}.sdot.err{background:var(--acc)}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -121,7 +127,7 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 <body>
 <header>
   <h1>BPM <b>Fast</b></h1>
-  <button class="ghost" id="cfgBtn" aria-label="Configurações">Ajustes</button>
+  <button class="ghost" id="cfgBtn" aria-label="Configurações">Ajustes<span id="syncDot" hidden></span></button>
 </header>
 
 <main>
@@ -252,6 +258,23 @@ dialog label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 
 <dialog id="dlgCfg">
   <h3>Ajustes</h3>
+  <div class="acct" id="acct" hidden>
+    <h4>Sincronizar na nuvem</h4>
+    <div id="acOut">
+      <p class="muted">Entre para ter as mesmas playlists no celular e no computador. Tudo continua funcionando sem internet.</p>
+      <button class="ghost" id="acGoogle">Entrar com Google</button>
+      <label for="acEmail">Ou entre com e-mail e senha</label>
+      <input id="acEmail" type="email" inputmode="email" autocomplete="username" placeholder="voce@exemplo.com">
+      <label for="acPass">Senha</label>
+      <input id="acPass" type="password" autocomplete="current-password" minlength="6">
+      <div class="row" style="margin-top:8px"><button class="primary" id="acLogin">Entrar</button><button class="ghost" id="acSignup">Criar conta</button></div>
+    </div>
+    <div id="acIn" hidden>
+      <p id="acWho"></p>
+      <div class="row"><button class="ghost" id="acNow">Sincronizar agora</button><button class="ghost" id="acOutBtn">Sair</button></div>
+    </div>
+    <div class="status" id="acStatus"></div>
+  </div>
   <p class="muted" id="cfgInfo"></p>
   <p class="muted" id="spRedirect"></p>
   <div class="row"><button class="ghost" id="spOut">Desconectar Spotify</button></div>
@@ -293,7 +316,8 @@ if (!S.meter) { const b = S.beats || 4; S.meter = b === 6 ? '6/8' : b > 1 ? b + 
 if (!Array.isArray(S.acc) || S.acc.length !== beatsOf(S.meter)) S.acc = defAcc(beatsOf(S.meter));
 S.cfg = { gsb: ENV.GETSONGBPM_API_KEY || '', yt: ENV.YOUTUBE_API_KEY || '', sp: ENV.SPOTIFY_CLIENT_ID || '' };
 if (!S.cur.pl && S.playlists[0]) S.cur.pl = S.playlists[0].id;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+let sync = null; // sincronização na nuvem (Supabase), ligada só se configurada no deploy
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} sync?.touched(); };
 
 const plById = id => S.playlists.find(p => p.id === id);
 const curPl = () => plById(S.cur.pl) || S.playlists[0];
@@ -609,10 +633,10 @@ $('renPl').onclick = () => askName('Renomear playlist', plById(openPl).name, n =
 
 // Confirmação
 let askCb = null;
-function ask(title, text, cb) { $('askTitle').textContent = title; $('askText').textContent = text; askCb = cb; $('dlgAsk').showModal(); }
+function ask(title, text, cb, yes = 'Excluir') { $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yes; askCb = cb; $('dlgAsk').showModal(); }
 $('askNo').onclick = () => $('dlgAsk').close();
 $('askYes').onclick = () => { $('dlgAsk').close(); askCb?.(); };
-$('delPl').onclick = () => { const p = plById(openPl); ask('Excluir playlist?', `"${p.name}" e suas ${p.songs.length} músicas serão apagadas deste aparelho.`, () => {
+$('delPl').onclick = () => { const p = plById(openPl); ask('Excluir playlist?', `"${p.name}" e suas ${p.songs.length} músicas serão apagadas${sync?.state().user ? ' em todos os seus aparelhos' : ' deste aparelho'}.`, () => {
   S.playlists = S.playlists.filter(x => x.id !== p.id); if (S.cur.pl === p.id) S.cur = { pl: S.playlists[0]?.id || null, idx: 0 }; save(); openPl = null; renderLists(); }); };
 
 /* ---------- Editar música ---------- */
@@ -825,7 +849,7 @@ $('impGo').onclick = async () => {
 // Volta do login do Spotify
 (async () => {
   const qs = new URLSearchParams(location.search), code = qs.get('code');
-  if (!code && !qs.get('error')) return;
+  if (qs.has('sb') || (!code && !qs.get('error'))) return; // ?sb=1 é a volta do login da nuvem
   history.replaceState(null, '', location.pathname);
   let pk; try { pk = JSON.parse(localStorage.getItem('bpmfast.pkce')); } catch {}
   localStorage.removeItem('bpmfast.pkce');
@@ -848,7 +872,7 @@ $('cfgBtn').onclick = () => {
   $('cfgInfo').textContent = `Chaves (definidas nos secrets do GitHub): GetSongBPM ${on(S.cfg.gsb)} · YouTube ${on(S.cfg.yt)} · Spotify ${on(S.cfg.sp)}. Versão: ${ENV.BUILD || 'local'}.`;
   $('spRedirect').textContent = `Redirect URI para cadastrar no Spotify: ${redirectUri()}${S.sp ? ' · Spotify conectado' : ''}`;
   $('backup').value = JSON.stringify({ playlists: S.playlists });
-  status('cfgStatus', ''); $('dlgCfg').showModal();
+  status('cfgStatus', ''); renderAcct(); $('dlgCfg').showModal();
 };
 $('cfgSave').onclick = () => $('dlgCfg').close();
 $('spOut').onclick = () => { S.sp = null; save(); status('cfgStatus', 'Spotify desconectado.'); };
@@ -859,6 +883,68 @@ $('bkLoad').onclick = () => {
   catch { status('cfgStatus', 'Backup inválido.', true); }
 };
 
+/* ---------- Sincronização na nuvem (Supabase) ---------- */
+const fmtTime = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+function renderAcct(st = sync?.state()) {
+  $('acct').hidden = !sync;
+  const dot = $('syncDot'); dot.hidden = !st?.user; dot.className = 'sdot' + (st?.error ? (st.offline ? ' off' : ' err') : '');
+  if (!sync || !st) return;
+  $('acOut').hidden = !!st.user; $('acIn').hidden = !st.user;
+  if (st.user) {
+    $('acWho').textContent = `Conectado como ${st.user.email || 'usuário'}.`;
+    status('acStatus', st.error || (st.busy ? 'Sincronizando…' : st.last ? `Sincronizado em ${fmtTime(st.last)}.` : ''), !!st.error && !st.offline);
+  } else if (st.error || st.notice) status('acStatus', st.error || st.notice, !!st.error);
+}
+// Aplica playlists vindas da nuvem sem atrapalhar quem está tocando
+function applyRemote(pls) {
+  const song = curSong(), keepBpm = bpm;
+  S.playlists = pls;
+  if (!plById(S.cur.pl)) S.cur = { pl: S.playlists[0]?.id || null, idx: 0 };
+  else { const i = song ? curPl().songs.findIndex(x => x.id === song.id) : -1; S.cur.idx = i >= 0 ? i : Math.max(0, Math.min(S.cur.idx, curPl().songs.length - 1)); }
+  if (openPl && !plById(openPl)) openPl = null;
+  save();
+  const now = curSong();
+  if (S.tab === 'metro') { renderMetro(); if (song && now && song.id === now.id && song.bpm === now.bpm) setBpm(keepBpm); }
+  else renderLists();
+}
+let noticeShown = false;
+function startSync() {
+  if (!ENV.SUPABASE_URL || !ENV.SUPABASE_ANON_KEY) return;
+  const sc = document.createElement('script');
+  sc.src = 'vendor/supabase.js?v=' + (ENV.BUILD || 'dev');
+  sc.onload = () => {
+    sync = BPMSync.createSync({
+      url: ENV.SUPABASE_URL, key: ENV.SUPABASE_ANON_KEY, redirect: redirectUri(),
+      getPlaylists: () => S.playlists, apply: applyRemote,
+      canApply: () => !drag && !document.querySelector('dialog[open]:not(#dlgCfg)'),
+      onChange: st => { renderAcct(st); if (st.notice && !noticeShown) { noticeShown = true; if (!$('dlgCfg').open) $('cfgBtn').click(); } }
+    });
+    renderAcct();
+    sync.init().catch(() => {});
+  };
+  sc.onerror = () => {}; // sem internet no primeiro uso: segue só local
+  document.head.append(sc);
+}
+async function acTry(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { status('acStatus', e.message, true); }
+  btn.disabled = false;
+}
+$('acGoogle').onclick = () => acTry($('acGoogle'), () => sync.google());
+function acCreds() {
+  const em = $('acEmail').value.trim(), pw = $('acPass').value;
+  if (!/^\S+@\S+\.\S+$/.test(em)) throw new Error('Digite um e-mail válido.');
+  if (pw.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.');
+  return [em, pw];
+}
+$('acLogin').onclick = () => acTry($('acLogin'), async () => { await sync.signIn(...acCreds()); $('acPass').value = ''; });
+$('acSignup').onclick = () => acTry($('acSignup'), async () => {
+  const done = await sync.signUp(...acCreds()); $('acPass').value = '';
+  if (!done) status('acStatus', 'Conta criada. Enviamos um link de confirmação para o seu e-mail (confira o spam). Toque nele, depois volte aqui e toque em Entrar.');
+});
+$('acNow').onclick = () => sync.schedule(0);
+$('acOutBtn').onclick = () => ask('Sair da conta?', 'As playlists continuam neste aparelho, mas param de sincronizar até você entrar de novo.', () => sync.signOut(), 'Sair');
+
 /* ---------- Início ---------- */
 // Ao publicar versão nova, o service worker novo assume e a página recarrega uma vez
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -867,6 +953,7 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 } } catch {}
 showTab(S.tab === 'lists' ? 'lists' : 'metro');
+startSync();
 }
 </script>
 </body>

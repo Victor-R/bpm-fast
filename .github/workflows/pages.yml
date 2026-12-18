@@ -27,20 +27,27 @@ jobs:
           GETSONGBPM_API_KEY: ${{ secrets.GETSONGBPM_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_JS: 2.120.1 # versão fixa da biblioteca do Supabase
         run: |
           mkdir _site
-          cp index.html sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png .nojekyll _site/
+          cp index.html sync.js sw.js manifest.webmanifest icon.svg icon-192.png icon-512.png .nojekyll _site/
           node -e '
-            const k = ["GETSONGBPM_API_KEY","YOUTUBE_API_KEY","SPOTIFY_CLIENT_ID"];
+            const k = ["GETSONGBPM_API_KEY","YOUTUBE_API_KEY","SPOTIFY_CLIENT_ID","SUPABASE_URL","SUPABASE_ANON_KEY"];
             const cfg = Object.fromEntries(k.map(n => [n, process.env[n] || ""]));
             cfg.BUILD = process.env.GITHUB_SHA.slice(0, 7) + "-" + process.env.GITHUB_RUN_ATTEMPT;
             require("fs").writeFileSync("_site/config.js", "window.BPM_CONFIG = " + JSON.stringify(cfg) + ";\n");
             console.log("Chaves presentes:", k.filter(n => cfg[n]).join(", ") || "nenhuma");
           '
+          # Biblioteca do Supabase servida pelo próprio site (funciona offline depois de aberta uma vez)
+          mkdir -p _site/vendor /tmp/sb
+          (cd /tmp/sb && npm pack "@supabase/supabase-js@$SUPABASE_JS" --silent && tar xzf supabase-supabase-js-*.tgz)
+          cp /tmp/sb/package/dist/umd/supabase.js _site/vendor/supabase.js
           # Nova versão do cache a cada deploy
           V="${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}"
           sed -i "s/bpmfast-v[0-9a-z]*/bpmfast-$V/" _site/sw.js
-          sed -i "s/config.js?v=dev/config.js?v=$V/" _site/index.html
+          sed -i "s/?v=dev/?v=$V/g" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
