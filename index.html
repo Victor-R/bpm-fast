@@ -158,6 +158,9 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
 .acct{border:1px solid var(--line);border-radius:14px;padding:12px;margin:4px 0 12px}
 .acct h4{margin:0 0 4px;font:800 17px Archivo,sans-serif}
 .acct .status{margin-top:4px}
+.sounds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
+.sounds button{min-height:48px;padding:0 6px;font-weight:600;background:rgba(8,38,64,.45);border:1px solid var(--line)}
+.sounds button[aria-checked=true]{border-color:var(--mint);background:linear-gradient(135deg,rgba(17,217,160,.22),rgba(140,217,119,.1));color:var(--ink)}
 .sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle}
 .sdot.off{background:var(--dim)}.sdot.err{background:var(--acc)}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
@@ -331,6 +334,8 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
 
 <dialog id="dlgCfg">
   <h3>Ajustes</h3>
+  <label id="sndLbl">Som do clique (toque para ouvir)</label>
+  <div class="sounds" id="sounds" role="radiogroup" aria-labelledby="sndLbl"></div>
   <div class="acct" id="acct" hidden>
     <h4>Sincronizar na nuvem</h4>
     <div id="acOut">
@@ -412,15 +417,73 @@ $('tb-lists').onclick = () => showTab('lists');
 
 /* ---------- Metrônomo (Web Audio, agendamento antecipado) ---------- */
 let bpm = 120, ac = null, playing = false, nextT = 0, beatN = 0, timer = null, queue = [], wake = null;
-function click(t, accent) {
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.value = accent ? 1600 : 1000;
+// Sons do clique, sintetizados (sem arquivos de áudio). Preferência do aparelho, fora do sync.
+const SOUND_KEY = 'bpmfast.sound';
+const SOUNDS = {
+  madeira: 'Madeira', cowbell: 'Cowbell', blip: 'Blip', digital: 'Digital'
+};
+let sound = localStorage.getItem(SOUND_KEY);
+if (!SOUNDS[sound]) sound = 'blip';
+// Envelope: ataque rápido até "peak" e queda exponencial em "dur" segundos
+function env(t, peak, dur) {
+  const g = ac.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(accent ? 1 : 0.6, t + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-  o.connect(g).connect(ac.destination);
-  o.start(t); o.stop(t + 0.06);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.001);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(ac.destination); return g;
 }
+function osc(type, f, t, dur, out) {
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+  o.connect(out); o.start(t); o.stop(t + dur + 0.02); return o;
+}
+let noiseBuf = null;
+function click(t, accent) {
+  const k = accent ? 1 : 0;
+  if (sound === 'madeira') {
+    // Woodblock: tom curto com leve queda de afinação + ruído filtrado na batida
+    const f = [880, 1250][k], g = env(t, [0.6, 0.85][k], 0.07);
+    const o = osc('sine', f * 1.5, t, 0.07, g); o.frequency.exponentialRampToValueAtTime(f, t + 0.012);
+    osc('triangle', f * 2.7, t, 0.025, env(t, 0.12, 0.025));
+    noiseBuf ||= (() => { const b = ac.createBuffer(1, ac.sampleRate * 0.03, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+    const n = ac.createBufferSource(), bp = ac.createBiquadFilter(); n.buffer = noiseBuf;
+    bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 3;
+    n.connect(bp).connect(env(t, 0.35, 0.012)); n.start(t); n.stop(t + 0.03);
+  } else if (sound === 'cowbell') {
+    // Cowbell estilo TR-808: duas ondas quadradas desafinadas num passa-banda
+    const m = [1, 1.26][k], bp = ac.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2600 * m; bp.Q.value = 0.8;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime([0.33, 0.5][k], t + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    bp.connect(g).connect(ac.destination);
+    osc('square', 540 * m, t, 0.28, bp); osc('square', 800 * m, t, 0.28, bp);
+  } else if (sound === 'digital') {
+    // Bipe de metrônomo digital: onda quadrada aguda, curta e seca
+    osc('square', [2000, 2700][k], t, 0.03, env(t, [0.35, 0.5][k], 0.03));
+  } else {
+    // Blip (som original): senoide curta
+    osc('sine', [1000, 1600][k], t, 0.05, env(t, [0.6, 1][k], 0.05));
+  }
+}
+function renderSounds() {
+  $('sounds').innerHTML = Object.entries(SOUNDS).map(([k, n]) =>
+    `<button type="button" role="radio" data-snd="${k}" aria-checked="${k === sound}">${n}</button>`).join('');
+}
+$('sounds').onclick = async e => {
+  const b = e.target.closest('[data-snd]'); if (!b) return;
+  sound = b.dataset.snd; localStorage.setItem(SOUND_KEY, sound); renderSounds();
+  if (playing) return; // tocando: o próximo clique já sai com o som novo
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    unlockAudio(); if (ac.state !== 'running') await ac.resume();
+  } catch { return; }
+  // Prévia: um tempo acentuado e dois normais
+  const t = ac.currentTime + 0.05; [0, 1, 2].forEach(i => click(t + i * 0.32, i === 0));
+  clearTimeout(renderSounds.t); renderSounds.t = setTimeout(() => { if (!playing) silentEl?.pause(); }, 1200);
+};
+renderSounds();
 function scheduler() {
   while (nextT < ac.currentTime + 0.12) {
     const b = beatN % S.acc.length;
