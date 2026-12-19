@@ -48,7 +48,7 @@ Configuração (uma vez, na conta do Supabase, plano gratuito):
 
 ## Sincronizar com Spotify ou YouTube
 
-Quando uma playlist recebe um link de playlist do Spotify ou do YouTube em "Importar links", o app guarda esse link e mostra o botão **Sincronizar**. Ele lê a playlist de novo e mostra o que mudou antes de aplicar: músicas novas, músicas que saíram (com opção de manter) e mudança de ordem. Músicas que já estavam são reconhecidas pelo link (id da faixa no Spotify ou do vídeo no YouTube) e mantêm BPM, nome e edições do músico. Músicas adicionadas à mão continuam na posição em que estavam. Importar de novo o mesmo link em uma playlist antiga também liga a playlist, sem duplicar as músicas que já estão lá.
+Quando uma playlist recebe um link de playlist do Spotify ou do YouTube em "Importar links", o app guarda esse link e mostra o botão **Sincronizar**. Ele lê a playlist de novo e mostra o que mudou antes de aplicar: músicas novas, músicas que saíram (com opção de manter) e mudança de ordem. Músicas que já estavam são reconhecidas pelo link (id da faixa no Spotify ou do vídeo no YouTube) e mantêm BPM, nome e edições do músico. Músicas adicionadas à mão continuam na posição em que estavam. Para uma playlist que já existe, use o botão **Vincular** dentro dela e cole o link: as músicas que já estão lá são reconhecidas pelo link e mantêm o BPM. No mesmo botão (que passa a se chamar Vínculo) dá para trocar o link ou desvincular.
 
 A biblioteca `@supabase/supabase-js` é baixada do npm no deploy (versão fixa em `pages.yml`) e servida em `vendor/`, então fica no cache offline como o resto do app.
 
