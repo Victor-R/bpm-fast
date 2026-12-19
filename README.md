@@ -44,6 +44,12 @@ Configuração (uma vez, na conta do Supabase, plano gratuito):
 5. (Opcional) **Login com Google:** no Google Cloud, crie um OAuth Client do tipo "Web application" com redirect `https://<seu-projeto>.supabase.co/auth/v1/callback`, e cole Client ID e Secret em **Authentication → Sign In / Providers → Google**.
 6. **Project Settings → API Keys:** copie a URL do projeto e a chave pública para os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` do GitHub e rode de novo o workflow "Publicar no GitHub Pages".
 
+**Atualização (botão Sincronizar com Spotify/YouTube):** se o banco foi criado antes, rode `supabase/schema.sql` de novo no SQL Editor. Ele só adiciona a coluna `source` (link da playlist de origem). Sem ela o app continua sincronizando, mas o vínculo com o Spotify/YouTube fica só no aparelho onde a playlist foi importada.
+
+## Sincronizar com Spotify ou YouTube
+
+Quando uma playlist recebe um link de playlist do Spotify ou do YouTube em "Importar links", o app guarda esse link e mostra o botão **Sincronizar**. Ele lê a playlist de novo e mostra o que mudou antes de aplicar: músicas novas, músicas que saíram (com opção de manter) e mudança de ordem. Músicas que já estavam são reconhecidas pelo link (id da faixa no Spotify ou do vídeo no YouTube) e mantêm BPM, nome e edições do músico. Músicas adicionadas à mão continuam na posição em que estavam. Importar de novo o mesmo link em uma playlist antiga também liga a playlist, sem duplicar as músicas que já estão lá.
+
 A biblioteca `@supabase/supabase-js` é baixada do npm no deploy (versão fixa em `pages.yml`) e servida em `vendor/`, então fica no cache offline como o resto do app.
 
 Sem build: é só `index.html`, `sw.js` e o manifest. Ao publicar mudanças, troque a versão `V` em `sw.js`.
