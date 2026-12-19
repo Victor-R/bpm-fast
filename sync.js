@@ -6,9 +6,10 @@
   const META_KEY = 'bpmfast.sync';
   const OVERLAP = 60 * 1000; // repuxa 1 min antes da última sincronização (gravações concorrentes)
 
-  // Hash curto do conteúdo que sincroniza (nome + músicas). Ordem das playlists não entra.
+  // Hash curto do conteúdo que sincroniza (nome + músicas + origem). Ordem das playlists não entra.
+  // A origem só entra quando existe, para não mudar o hash das playlists antigas.
   function hash(p) {
-    const s = JSON.stringify([p.name, p.songs]);
+    const s = JSON.stringify(p.source ? [p.name, p.songs, p.source] : [p.name, p.songs]);
     let h = 5381;
     for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + s.length.toString(36);
@@ -55,6 +56,9 @@
         continue;
       }
       const p = { id: r.id, name: r.name || 'Sem nome', songs: Array.isArray(r.songs) ? r.songs : [] };
+      // source: link da playlist do Spotify/YouTube. Se a coluna ainda não existe no banco, mantém a local.
+      const source = 'source' in r ? r.source : i >= 0 ? out[i].source : null;
+      if (source) p.source = source;
       const h = hash(p);
       if (i >= 0) { if (hash(out[i]) !== h) { out[i] = p; changed = true; } }
       else { out.splice(Math.max(0, Math.min(Number(r.position) || 0, out.length)), 0, p); changed = true; }
@@ -63,10 +67,10 @@
     const push = [];
     out.forEach((p, position) => {
       const h = hash(p);
-      if (meta.synced[p.id] !== h) push.push({ id: p.id, name: p.name, songs: p.songs, position, deleted: false, modified: meta.mod[p.id] || now, _h: h });
+      if (meta.synced[p.id] !== h) push.push({ id: p.id, name: p.name, songs: p.songs, source: p.source || null, position, deleted: false, modified: meta.mod[p.id] || now, _h: h });
     });
     const here = new Set(out.map(p => p.id));
-    for (const id of Object.keys(meta.synced)) if (!here.has(id)) push.push({ id, name: '', songs: [], position: 0, deleted: true, modified: meta.mod[id] || now, _h: null });
+    for (const id of Object.keys(meta.synced)) if (!here.has(id)) push.push({ id, name: '', songs: [], source: null, position: 0, deleted: true, modified: meta.mod[id] || now, _h: null });
     return { playlists: out, changed, push };
   }
 
@@ -79,6 +83,8 @@
     const st = { ready: false, user: null, busy: false, last: meta.last || null, error: '', notice: '', offline: false };
     const emit = () => o.onChange && o.onChange({ ...st });
     let sb = null, timer = null, running = false, again = false, channel = null;
+    let noSource = false; // banco sem a coluna "source" (schema.sql antigo): sincroniza sem ela
+    const missingSource = e => /source/.test(String(e?.message || '')) && /column|schema cache/i.test(String(e?.message || ''));
 
     const client = () => sb || (sb = root.supabase.createClient(o.url, o.key, {
       auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, storageKey: 'bpmfast.auth' }
@@ -103,9 +109,11 @@
     async function pull() {
       const rows = []; const since = meta.since ? new Date(Date.parse(meta.since) - OVERLAP).toISOString() : null;
       for (let from = 0; ; from += 1000) {
-        let q = client().from('playlists').select('id,name,songs,position,deleted,modified,updated_at').order('updated_at').range(from, from + 999);
+        let q = client().from('playlists').select('id,name,songs,position,deleted,modified,updated_at' + (noSource ? '' : ',source')).order('updated_at').range(from, from + 999);
         if (since) q = q.gt('updated_at', since);
-        const { data, error } = await q; if (error) throw error;
+        const { data, error } = await q;
+        if (error && !noSource && missingSource(error)) { noSource = true; from -= 1000; continue; }
+        if (error) throw error;
         rows.push(...data); if (data.length < 1000) break;
       }
       return rows;
@@ -124,7 +132,9 @@
         const maxTs = rows.reduce((a, r) => (r.updated_at > a ? r.updated_at : a), meta.since || '');
         if (m.changed) o.apply(m.playlists);
         if (m.push.length) {
-          const { error } = await client().from('playlists').upsert(m.push.map(({ _h, ...r }) => ({ ...r, user_id: st.user.id })), { onConflict: 'user_id,id' });
+          const up = () => client().from('playlists').upsert(m.push.map(({ _h, source, ...r }) => ({ ...r, ...(noSource ? {} : { source }), user_id: st.user.id })), { onConflict: 'user_id,id' });
+          let { error } = await up();
+          if (error && !noSource && missingSource(error)) { noSource = true; ({ error } = await up()); }
           if (error) throw error;
           for (const r of m.push) { if (r.deleted) { delete meta.synced[r.id]; delete meta.mod[r.id]; } else meta.synced[r.id] = r._h; }
         }

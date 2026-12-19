@@ -240,6 +240,8 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
     <p class="muted" id="plInfo"></p>
     <div class="row">
       <button class="primary" id="addSong"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Música</button>
+      <button class="ghost" id="syncBtn" hidden><svg class="i" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Sincronizar</button>
+      <button class="ghost" id="linkBtn"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Vincular</button>
       <button class="ghost" id="impBtn"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg>Importar links</button>
       <button class="ghost" id="fillBpm"><svg class="i" aria-hidden="true"><use href="#i-wand-sparkles"/></svg>Buscar BPMs faltando</button>
       <button class="ghost" id="playPl"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Tocar</button>
@@ -270,6 +272,8 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
 <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/> <path d="M14 11v6"/> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/> <path d="M3 6h18"/> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
 <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/> <path d="m8 11 4 4 4-4"/> <path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
 <symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/> <path d="m14 7 3 3"/> <path d="M5 6v4"/> <path d="M19 14v4"/> <path d="M10 2v2"/> <path d="M7 8H3"/> <path d="M21 16h-4"/> <path d="M11 3H9"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
 <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/> <path d="M3 3v5h5"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/> <path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/> <circle cx="11" cy="11" r="8"/></symbol>
@@ -307,6 +311,25 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
   <label><input type="checkbox" id="impBpm" checked style="width:auto;min-height:0"> Buscar BPM depois de importar</label>
   <div class="status" id="impStatus"></div>
   <div class="actions"><button class="ghost" id="impCancel">Fechar</button><button class="primary" id="impGo"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg>Importar</button></div>
+</dialog>
+
+<dialog id="dlgLink">
+  <h3>Vincular ao Spotify ou YouTube</h3>
+  <label for="linkUrl">Link da playlist de origem</label>
+  <input id="linkUrl" inputmode="url" placeholder="https://open.spotify.com/playlist/... ou youtube.com/playlist?list=...">
+  <p class="muted">Depois de vincular, o botão Sincronizar busca músicas novas e a ordem de lá. As músicas que já estão aqui são reconhecidas pelo link e mantêm o BPM.</p>
+  <div class="status" id="linkStatus"></div>
+  <div class="actions"><button class="danger" id="linkDel" hidden>Desvincular</button><span class="grow"></span><button class="ghost" id="linkCancel">Cancelar</button><button class="primary" id="linkGo"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Vincular e sincronizar</button></div>
+</dialog>
+
+<dialog id="dlgSync">
+  <h3 id="syncTitle">Sincronizar</h3>
+  <p class="muted" id="syncFrom"></p>
+  <div id="syncSum"></div>
+  <label id="syncGoneL" hidden><input type="checkbox" id="syncGone" checked style="width:auto;min-height:0"> <span id="syncGoneTxt"></span></label>
+  <label id="syncBpmL" hidden><input type="checkbox" id="syncBpm" checked style="width:auto;min-height:0"> Buscar BPM das músicas novas</label>
+  <div class="status" id="syncStatus"></div>
+  <div class="actions"><button class="ghost" id="syncCancel">Fechar</button><button class="primary" id="syncGo" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Aplicar</button></div>
 </dialog>
 
 <dialog id="dlgSong">
@@ -671,7 +694,9 @@ function renderPl() {
   const p = plById(openPl); if (!p) { openPl = null; return renderLists(); }
   $('plName').textContent = p.name;
   const miss = p.songs.filter(s => !s.bpm).length;
-  $('plInfo').textContent = `${p.songs.length} músicas${miss ? ` · ${miss} sem BPM` : ''}`;
+  $('plInfo').textContent = `${p.songs.length} músicas${miss ? ` · ${miss} sem BPM` : ''}${p.source ? ` · ligada ao ${srcName(p.source)}` : ''}`;
+  $('syncBtn').hidden = !p.source;
+  $('linkBtn').lastChild.textContent = p.source ? 'Vínculo' : 'Vincular';
   const q = norm($('pSearch').value);
   const sortable = !q && p.songs.length > 1;
   $('songs').innerHTML = p.songs.map((s, i) => ({ s, i })).filter(({ s }) => !q || norm(s.title + ' ' + s.artist).includes(q)).map(({ s, i }) =>
@@ -924,11 +949,11 @@ async function ytPlaylist(listId) {
 // Spotify: login PKCE no próprio aparelho (só playlists do usuário conectado, regra do Spotify desde fev/2026)
 const redirectUri = () => location.origin + location.pathname;
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function spLogin(pending) {
+async function spLogin(pending, mode) {
   if (!S.cfg.sp) throw new Error('Para importar playlist do Spotify, o secret SPOTIFY_CLIENT_ID precisa estar configurado no GitHub.');
   const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-  localStorage.setItem('bpmfast.pkce', JSON.stringify({ v, pending, pl: openPl }));
+  localStorage.setItem('bpmfast.pkce', JSON.stringify({ v, pending, mode, pl: openPl }));
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ response_type: 'code', client_id: S.cfg.sp, scope: 'playlist-read-private playlist-read-collaborative',
     code_challenge_method: 'S256', code_challenge: ch, redirect_uri: redirectUri() });
 }
@@ -949,9 +974,9 @@ async function spFetch(url) {
   return r.json();
 }
 const spTrack = t => t && t.type !== 'episode' ? { title: t.name, artist: (t.artists || []).map(a => a.name).join(', '), spotify: t.external_urls?.spotify || ('https://open.spotify.com/track/' + t.id), isrc: t.external_ids?.isrc } : null;
-async function spPlaylist(id, rawUrl) {
+async function spPlaylist(id, rawUrl, mode) {
   let j = await spFetch(`https://api.spotify.com/v1/playlists/${id}/items?limit=50`);
-  if (j === null) { await spLogin(rawUrl); return null; }
+  if (j === null) { await spLogin(rawUrl, mode); return null; }
   const out = [];
   while (j) {
     for (const it of j.items || []) { const t = spTrack(it.item || it.track); if (t) out.push(t); }
@@ -974,20 +999,127 @@ async function resolveLine(line) {
   const m = line.split(/\s[-–—]\s/);
   return m.length >= 2 ? { artist: m[0].trim(), title: m.slice(1).join(' - ').trim() } : { title: line.trim(), artist: '' };
 }
+/* ---------- Playlist ligada à origem (Spotify/YouTube): referência e sincronização ---------- */
+// p.source = { type: 'spotify' | 'youtube', id, url, at } ; cada música vinda dela leva s.src = 'spotify:<id>'
+const srcKey = src => src.type + ':' + src.id;
+const srcName = src => src.type === 'spotify' ? 'Spotify' : 'YouTube';
+const parsePlUrl = url => {
+  const sp = (url.match(/playlist[\/:]([A-Za-z0-9]{22})/) || [])[1]; if (sp) return { type: 'spotify', id: sp, url };
+  const yt = (url.match(/[?&]list=([\w-]+)/) || [])[1]; if (yt) return { type: 'youtube', id: yt, url };
+  return null;
+};
+// Lista de faixas da origem, na ordem de lá (null = foi para o login do Spotify)
+async function fetchSource(src, statusId, mode) {
+  status(statusId, `Lendo playlist do ${srcName(src)}…`);
+  return src.type === 'spotify' ? spPlaylist(src.id, src.url, mode) : ytPlaylist(src.id);
+}
+// Identidade da faixa: id do Spotify ou do vídeo do YouTube
+const songKey = s => { const a = spId(s.spotify); if (a) return 'sp:' + a; const b = ytId(s.youtube); return b ? 'yt:' + b : ''; };
+const newSong = (g, src) => ({ id: uid(), title: g.title || 'Sem título', artist: g.artist || '', spotify: g.spotify || '', youtube: g.youtube || '', isrc: g.isrc || '', bpm: null, bpmSource: '', ...(src ? { src } : {}) });
+// Junta a lista da origem com a playlist. Músicas que já existem (mesmo link) são mantidas como estão,
+// com BPM, nome e edições do músico; só mudam de posição. Músicas adicionadas à mão ficam onde estavam.
+function mergeSource(songs, src, remote, removeGone) {
+  const pool = new Map();
+  for (const s of songs) { const k = songKey(s); if (k && (!s.src || s.src === src)) { if (!pool.has(k)) pool.set(k, []); pool.get(k).push(s); } }
+  const used = new Set(), added = [], fromSrc = [];
+  for (const g of remote) {
+    const k = songKey(g), c = k && pool.get(k)?.shift();
+    if (c) { used.add(c); fromSrc.push({ ...c, src, isrc: c.isrc || g.isrc || '' }); }
+    else { const n = newSong(g, src); added.push(n); fromSrc.push(n); }
+  }
+  const gone = songs.filter(s => s.src === src && !used.has(s));
+  const before = songs.filter(s => used.has(s)).map(s => s.id), after = fromSrc.filter(s => !added.includes(s)).map(s => s.id);
+  const reordered = before.some((id, i) => id !== after[i]);
+  const out = fromSrc.slice();
+  songs.forEach((s, i) => { if (!used.has(s) && !(removeGone && s.src === src)) out.splice(Math.min(i, out.length), 0, s); });
+  return { songs: out, added, gone, reordered, kept: used.size };
+}
+// Ao trocar ou tirar a origem, as músicas da origem antiga viram "soltas" e podem ser reconhecidas pela nova
+const unmark = (p, keepKey) => { for (const s of p.songs) if (s.src && s.src !== keepKey) delete s.src; };
+// Troca as músicas da playlist mantendo o metrônomo na mesma música
+function setSongs(p, songs) {
+  const cur = S.cur.pl === p.id ? p.songs[S.cur.idx]?.id : null;
+  p.songs = songs;
+  if (S.cur.pl === p.id) { const i = songs.findIndex(s => s.id === cur); S.cur.idx = i >= 0 ? i : Math.max(0, Math.min(S.cur.idx, songs.length - 1)); }
+}
+
 async function runImport(url, text) {
-  const p = plById(openPl); let got = [];
-  const ytList = (url.match(/[?&]list=([\w-]+)/) || [])[1], spList = (url.match(/playlist[\/:]([A-Za-z0-9]{22})/) || [])[1];
-  if (url && spList) { status('impStatus', 'Lendo playlist do Spotify…'); const r = await spPlaylist(spList, url); if (r === null) return; got = r; }
-  else if (url && ytList) { status('impStatus', 'Lendo playlist do YouTube…'); got = await ytPlaylist(ytList); }
-  else if (url) throw new Error('Não reconheci esse link de playlist.');
+  const p = plById(openPl); let got = 0, kept = 0, src = null;
+  if (url) {
+    src = parsePlUrl(url); if (!src) throw new Error('Não reconheci esse link de playlist.');
+    const remote = await fetchSource(src, 'impStatus', 'import'); if (remote === null) return;
+    if (!remote.length) throw new Error('A playlist está vazia (ou só tem vídeos privados).');
+    unmark(p, srcKey(src));
+    const m = mergeSource(p.songs, srcKey(src), remote, false);
+    setSongs(p, m.songs); p.source = { ...src, at: Date.now() }; got += m.added.length; kept = m.kept;
+  }
   const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
-  for (let k = 0; k < lines.length; k++) { status('impStatus', `Lendo link ${k + 1} de ${lines.length}…`); got.push(await resolveLine(lines[k])); }
-  if (!got.length) throw new Error('Nada para importar.');
-  got.forEach(g => p.songs.push({ id: uid(), title: g.title || 'Sem título', artist: g.artist || '', spotify: g.spotify || '', youtube: g.youtube || '', isrc: g.isrc || '', bpm: null, bpmSource: '' }));
+  for (let k = 0; k < lines.length; k++) { status('impStatus', `Lendo link ${k + 1} de ${lines.length}…`); p.songs.push(newSong(await resolveLine(lines[k]))); got++; }
+  if (!got && !kept) throw new Error('Nada para importar.');
   save(); renderPl();
-  status('impStatus', `${got.length} músicas importadas.`);
+  status('impStatus', `${got} músicas importadas.${kept ? ` ${kept} já estavam na playlist e foram mantidas.` : ''}${src ? ` Playlist ligada ao ${srcName(src)}: use Sincronizar para buscar mudanças.` : ''}`);
   if ($('impBpm').checked) fillMissing(p, 'impStatus');
 }
+
+let syncRemote = null;
+const names = (list, n = 6) => list.slice(0, n).map(s => `${s.title}${s.artist ? ' (' + s.artist + ')' : ''}`).join(', ') + (list.length > n ? ` e mais ${list.length - n}` : '');
+async function openSync() {
+  const p = plById(openPl); if (!p?.source) return;
+  syncRemote = null;
+  $('syncTitle').textContent = `Sincronizar com ${srcName(p.source)}`;
+  $('syncFrom').textContent = `Origem: ${p.source.url}${p.source.at ? ` · última vez em ${new Date(p.source.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}`;
+  $('syncSum').innerHTML = ''; $('syncGoneL').hidden = $('syncBpmL').hidden = $('syncGo').hidden = true;
+  if (!$('dlgSync').open) $('dlgSync').showModal();
+  try {
+    const remote = await fetchSource(p.source, 'syncStatus', 'sync'); if (remote === null) return;
+    if (openPl !== p.id || !$('dlgSync').open) return;
+    syncRemote = { pl: p.id, list: remote };
+    const m = mergeSource(p.songs, srcKey(p.source), remote, true);
+    const li = [];
+    if (m.added.length) li.push(`<li><b>${m.added.length} ${m.added.length > 1 ? 'novas' : 'nova'}:</b> ${esc(names(m.added))}</li>`);
+    if (m.gone.length) li.push(`<li><b>${m.gone.length > 1 ? m.gone.length + ' saíram' : '1 saiu'} da playlist:</b> ${esc(names(m.gone))}</li>`);
+    if (m.reordered) li.push('<li><b>A ordem mudou.</b> As músicas vão ficar na ordem nova (BPMs e edições são mantidos).</li>');
+    $('syncSum').innerHTML = li.length ? `<ul>${li.join('')}</ul>` : '';
+    status('syncStatus', li.length ? '' : `Tudo igual ao ${srcName(p.source)}. Nada para mudar.`);
+    $('syncGoneTxt').textContent = m.gone.length > 1 ? `Remover da playlist as ${m.gone.length} que saíram` : 'Remover da playlist a que saiu';
+    $('syncGoneL').hidden = !m.gone.length; $('syncBpmL').hidden = !m.added.length; $('syncGo').hidden = !li.length;
+    if (!li.length) { p.source.at = Date.now(); save(); }
+  } catch (e) { status('syncStatus', e.message || 'Falha ao ler a playlist.', true); }
+}
+$('syncBtn').onclick = openSync;
+// Vincular uma playlist que já existe (ou trocar/desfazer o vínculo)
+$('linkBtn').onclick = () => {
+  const p = plById(openPl); if (!p) return;
+  $('linkUrl').value = p.source?.url || ''; $('linkDel').hidden = !p.source; status('linkStatus', '');
+  $('dlgLink').showModal(); $('linkUrl').focus();
+};
+$('linkCancel').onclick = () => $('dlgLink').close();
+$('linkDel').onclick = () => {
+  const p = plById(openPl); if (!p) return;
+  delete p.source; unmark(p, null); save(); renderPl(); $('dlgLink').close();
+  status('fillStatus', 'Vínculo removido. As músicas continuam na playlist.');
+};
+$('linkGo').onclick = () => {
+  const p = plById(openPl), src = parsePlUrl($('linkUrl').value.trim());
+  if (!p) return;
+  if (!src) return status('linkStatus', 'Cole um link de playlist do Spotify (open.spotify.com/playlist/...) ou do YouTube (com ?list=...).', true);
+  if (src.type === 'spotify' && !S.cfg.sp) return status('linkStatus', 'O secret SPOTIFY_CLIENT_ID não está configurado no GitHub.', true);
+  if (src.type === 'youtube' && !S.cfg.yt) return status('linkStatus', 'O secret YOUTUBE_API_KEY não está configurado no GitHub.', true);
+  const same = p.source && srcKey(p.source) === srcKey(src);
+  if (!same) unmark(p, srcKey(src));
+  p.source = { ...src, at: same ? p.source.at : 0 }; save(); renderPl();
+  $('dlgLink').close(); openSync();
+};
+$('syncCancel').onclick = () => $('dlgSync').close();
+$('syncGo').onclick = () => {
+  const p = plById(openPl); if (!p?.source || !syncRemote || syncRemote.pl !== p.id) return;
+  const m = mergeSource(p.songs, srcKey(p.source), syncRemote.list, $('syncGone').checked); // refaz com a playlist atual
+  setSongs(p, m.songs); p.source.at = Date.now(); save(); renderPl();
+  $('dlgSync').close();
+  const removed = $('syncGone').checked ? m.gone.length : 0;
+  status('fillStatus', `Sincronizado: ${m.added.length} ${m.added.length === 1 ? 'nova' : 'novas'}${removed ? `, ${removed} ${removed === 1 ? 'removida' : 'removidas'}` : ''}${m.reordered ? ', ordem atualizada' : ''}.`);
+  if (m.added.length && $('syncBpm').checked) fillMissing(p, 'fillStatus');
+};
 $('impGo').onclick = async () => {
   try { await runImport($('impUrl').value.trim(), $('impText').value); }
   catch (e) { status('impStatus', e.message || 'Falha ao importar.', true); }
@@ -1005,7 +1137,8 @@ $('impGo').onclick = async () => {
       body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri(), client_id: S.cfg.sp, code_verifier: pk.v }) });
     const j = await r.json(); if (!j.access_token) throw new Error(j.error_description || 'login recusado');
     S.sp = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + j.expires_in * 1000 }; save();
-    if (pk.pending && plById(pk.pl)) {
+    if (pk.mode === 'sync' && plById(pk.pl)) { openPl = pk.pl; showTab('lists'); openSync(); }
+    else if (pk.pending && plById(pk.pl)) {
       openPl = pk.pl; showTab('lists'); $('impUrl').value = pk.pending; $('impText').value = ''; $('dlgImp').showModal(); $('impGo').click();
     }
   } catch (e) { alertStatus('Spotify: ' + e.message); }

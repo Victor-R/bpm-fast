@@ -14,6 +14,9 @@ create table if not exists public.playlists (
   primary key (user_id, id)
 );
 
+-- Link da playlist de origem no Spotify/YouTube (botão Sincronizar). Para bancos criados antes:
+alter table public.playlists add column if not exists source jsonb; -- { type, id, url, at }
+
 create index if not exists playlists_user_updated on public.playlists (user_id, updated_at);
 
 -- updated_at sempre com a hora do servidor
