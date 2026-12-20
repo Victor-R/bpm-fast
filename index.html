@@ -94,6 +94,9 @@ nav.tabs button[aria-selected=true] .i{color:var(--mint)}
 .bpmrow button{height:64px;border-radius:50%;padding:0;background:rgba(5,24,42,.7);border:1px solid var(--line)}
 .bpmrow button .i{width:28px;height:28px;stroke-width:2.5}
 #bpm{font:800 clamp(80px,26vw,140px)/.95 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#ffffff 30%,#bdf3df 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 24px rgba(17,217,160,.25))}
+#bpm{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#bpm.resync{animation:resync .25s ease-out}
+@keyframes resync{from{transform:scale(.92)}to{transform:none}}
 #bpmLbl{color:var(--dim);font-size:14px;margin-top:2px;letter-spacing:.08em}
 #bpmLbl.changed{color:var(--lime)}
 .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px}
@@ -189,7 +192,7 @@ dialog .results button{display:block;background:rgba(8,38,64,.7);border:1px soli
     <div id="barHint">Toque num tempo para ligar/desligar o acento</div>
     <div class="bpmrow">
       <button id="minus" aria-label="Diminuir 1 BPM"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
-      <div><div id="bpm">120</div><div id="bpmLbl">BPM</div></div>
+      <div><div id="bpm" role="button" tabindex="0" aria-label="BPM: toque durante a reprodução para voltar ao primeiro tempo">120</div><div id="bpmLbl">BPM</div></div>
       <button id="plus" aria-label="Aumentar 1 BPM"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
     </div>
     <input type="range" id="slider" min="30" max="300" value="120" aria-label="BPM">
@@ -453,7 +456,13 @@ function env(t, peak, dur) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + 0.001);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  g.connect(ac.destination); return g;
+  g.connect(bus()); return g;
+}
+// Todos os cliques passam por um "bus"; trocar o bus descarta os cliques já agendados (reinício do compasso)
+let busNode = null;
+function bus() {
+  if (!busNode) { busNode = ac.createGain(); busNode.connect(ac.destination); }
+  return busNode;
 }
 function osc(type, f, t, dur, out) {
   const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
@@ -480,7 +489,7 @@ function click(t, accent) {
     g.gain.exponentialRampToValueAtTime([0.33, 0.5][k], t + 0.001);
     g.gain.exponentialRampToValueAtTime(0.08, t + 0.04);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-    bp.connect(g).connect(ac.destination);
+    bp.connect(g).connect(bus());
     osc('square', 540 * m, t, 0.28, bp); osc('square', 800 * m, t, 0.28, bp);
   } else if (sound === 'digital') {
     // Bipe de metrônomo digital: onda quadrada aguda, curta e seca
@@ -551,16 +560,30 @@ async function start() {
   playing = true; beatN = 0; queue = []; nextT = ac.currentTime + 0.06;
   scheduler(); timer = setInterval(scheduler, 25); requestAnimationFrame(draw);
   $('play').innerHTML = ic('square') + '<span>Stop</span>'; $('play').classList.add('on');
+  $('barHint').textContent = 'Toque no BPM para voltar ao 1º tempo';
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
 }
 function stop() {
   playing = false; clearInterval(timer);
   $('play').innerHTML = ic('play') + '<span>Play</span>'; $('play').classList.remove('on');
+  $('barHint').textContent = 'Toque num tempo para ligar/desligar o acento';
   [...$('bar').children].forEach(d => d.classList.remove('on'));
   try { wake?.release(); } catch {} wake = null;
   silentEl?.pause();
 }
 $('play').onclick = () => playing ? stop() : start();
+// Tocar no número do BPM durante a reprodução reinicia o compasso: o próximo clique é o 1º tempo, já.
+// Usa pointerdown (não click) para não esperar o dedo sair da tela e sincronizar no instante do toque.
+function resync() {
+  if (!playing || ac?.state !== 'running') return;
+  const old = busNode; busNode = null;
+  if (old) { old.gain.setTargetAtTime(0, ac.currentTime, 0.004); setTimeout(() => old.disconnect(), 200); }
+  queue = []; beatN = 0; nextT = ac.currentTime + 0.01;
+  scheduler();
+  const el = $('bpm'); el.classList.remove('resync'); void el.offsetWidth; el.classList.add('resync');
+}
+$('bpm').addEventListener('pointerdown', e => { if (playing) { e.preventDefault(); resync(); } });
+$('bpm').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resync(); } });
 // Ao voltar do segundo plano o iOS deixa o contexto "interrupted"; tenta retomar
 document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && ac?.state !== 'running') ac.resume().catch(() => {}); });
 
